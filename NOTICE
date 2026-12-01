@@ -1,0 +1,11 @@
+spaces-tree for Herdr
+Copyright 2026 treemiddle
+
+mods/spaces-tree is derived from the "spaces" mod (version 0.1.18) shipped with
+the Herdr app (https://github.com/herdrdev/herdr-app), licensed under the
+Apache License, Version 2.0. Changes: terminals, agents, sub-agents, hook-reported
+subagents and worktrees listed under each space; rename/close/new buttons;
+"Needs you" section and attention badges; auto-unfold; drag to move a terminal
+between spaces; worktree git status.
+
+The layouts/main-tree.json layout is derived from Herdr's "main" layout.

@@ -1,0 +1,60 @@
+# spaces-tree
+
+Herdr's sidebar, where each space folds open into the terminals and agents inside it, and each agent into the subagents and git worktrees it started. Above the spaces, a "Needs you" list gathers every agent that is blocked or finished unseen. Rows rename, close, start agents and move between spaces from the list; ⌘J finds any agent, terminal or space.
+
+![spaces-tree](preview.png)
+
+## What you see
+
+Herdr's `main` layout, with the sidebar's two lists (Spaces, Agents) replaced by one `spaces-tree` block filling the space between the brand block and the footer (268px wide).
+
+- **Header** (31px): "Spaces" in 11.5px dim text; at the right a layers icon (auto-unfold, accent color when on) and `+` (new space).
+- **Needs you** (only when something needs you): a 24px heading "Needs you" with the count, then up to 6 rows of 26px (then "+N more"): a 7px status dot (blocked red, done blue), the agent's icon, its name (pane name, else the tab's name when named, else its title), its space's name and how long it has waited, all dim except the name. A 1px border line under it.
+- **Spaces**: the shipped `spaces` rows (30px; 18px colored avatar, name, repo · branch, ↑ahead ↓behind), each with a 16px chevron (▸/▾) on the left when it has anything to fold. On the right, a pill badge (16px high, white bold 10.5px, red when any agent in it is blocked, else blue) with the number of blocked + done agents.
+- **Unfolded space**: its terminal panes in tab, then pane order, 26px rows indented 30px (52px under a worktree space): program icon (13px), label (pane name, else agent title, else terminal title, else program name), the tab's name when the space has several tabs and that tab was named, then the status: working = elapsed time + spinning `spinner.svg` in the working color; blocked/done = elapsed time + dot; idle = dot.
+- **Under each agent** (24px rows, indented 14px more, starting with a dim `└`):
+  - Herdr sub-agents (`terminals()` whose `parent` is this terminal and that have no pane): icon, name, status dot.
+  - Hook-reported subagents: `◐` (running, working color) or `✓` (done, dim), the task description, the subagent type, and `running`/`done`.
+  - Hook-reported worktrees: `git-branch.svg`, branch, folder name when different, then `●N` (uncommitted, ansi3), `↑N` (ansi2), `↓N` (ansi1).
+- Worktree spaces (Herdr's `└─` rows under their repo's space) fold into that space and show after its terminals, with their own chevron and `●N`.
+- **⌘J** (`tree-jump`, a 560px popup at the top, 70% of the window high): a search field, then up to 60 rows of 32px: icon, name, space · branch, status (spinner or dot).
+
+## How it behaves
+
+- **Chevron**: folds/unfolds the space (mouse-down, so it doesn't select the space). Folded state is kept in the mod's localStorage (`spaces-tree.open`).
+- **Click a terminal row**: `pane.focus {pane}` (switches space and tab). Sub-agent row: `agent.focus {terminal}`. Subagent row: focuses its agent. Worktree row: selects the space whose folder is that worktree, else focuses its agent.
+- **Hover a terminal row**: the status gives way to ✎ (`pane.rename {pane}`: Herdr asks for the name) and ✕ (`pane.close {pane}`). Sub-agent rows: ✕ = `terminal.kill`. Worktree rows without a space: a folder-plus button = `space.new {folder}`.
+- **Hover a space row**: the badge gives way to `+` (selects the space, then opens the shipped `new-menu` popup, 250×512) and ✎ (`space.rename {id}`).
+- **Drag a terminal row onto another space's row** (same machine): the target gets a 1px accent border; on release `terminal.park`, then after 400ms `space.select`, then after 200ms `terminal.keep {place: "tab"}`. Space rows still drag to reorder as in the shipped mod.
+- **Auto-unfold** (layers button, `spaces-tree.auto`): when the shown space changes, only it (and its repo's space) stays open.
+- **Needs you** rows: click selects the space and focuses the pane. Order: blocked first, then done, oldest first.
+- **Statuses**: working (spinner + time since it started working, seeded from the tab's `working_since`), blocked (red), done (blue, until seen), idle (dot only). Times for other statuses count from when the mod saw the change.
+- **⌘J**: type to filter (name ×2, space/branch, program), ↑/↓, Enter, Esc, or click. Empty: terminals (blocked, done, working, idle), then sub-agents, then spaces.
+- Subagents done more than 10 minutes ago drop off; worktree git status refreshes every 20s at most (every 5s tick checks).
+
+## Built from
+
+- Layout `layouts/main-tree.json`: `layout.clone` of `main`; the `sidebar-lists` column holds one block `spaces` with `{ "mod": "spaces-tree" }`; the `agents` block is removed.
+- `mods/spaces-tree/main.js`: `mod.clone` of the shipped `spaces` (0.1.18), extended. Uses `spaces()`, `panes()`, `agents()`, `terminals()`, `focused()`, `readTextFile`, `watchFolder`, `exec` (`git status --porcelain=2 --branch` in worktrees, `mkdir -p` its state folder), `hc(["machine","ls","--json"])`, `openOverlay` (`new-menu`, `menu`), and the commands named above. Icons from the shipped `mods/workspace-chrome/*.svg` (`chevron-*`, `square-pen`, `x`, `plus`, `layers`, `git-branch`, `folder-plus`, `spinner`).
+- `mods/spaces-tree/hooks/tree-hook.py`: run by the agents' hooks as `python3 tree-hook.py <claude|codex|agy> [event]`. Keys state by `HC_TERMINAL_ID` in `~/.local/state/spaces-tree/<terminal>.json` (`{agent, session, cwd, subagents: {id: {name, type, status, start, end}}, worktrees: {path: {branch, repo, since}}, pending}`), written atomically under a lock. Claude Code: `SessionStart`, `PreToolUse` (Agent|Task), `SubagentStart`, `SubagentStop`, `PostToolUse` (Bash|EnterWorktree|ExitWorktree). Codex: `SessionStart`, `SubagentStart`, `SubagentStop`, `PostToolUse`, `Stop`. Antigravity: `PreInvocation`, `PostToolUse` (*), `Stop`, printing `{}` (`{"decision":""}` on Stop).
+- `mods/tree-jump/main.js`: overlay mod (`mod.json` overlay popup), opened by `keys.json` `cmd-j` → `mod.open:tree-jump`.
+
+## Watch out
+
+- Every timer callback must use the `cx` it is given; the click's `cx` is gone by the time a `cx.timer.after` fires (the drag move silently stopped after `terminal.park`).
+- Claude Code runs internal helpers as subagents with no Agent tool call: only a `SubagentStart` matched to a pending Agent/Task call is listed, and a `SubagentStop` with no recorded start is ignored.
+- A worktree space's row already shows ahead/behind from the shipped git tail; add only `●N` there.
+- Unnamed tabs are called by their number; don't show the tab name unless `named`.
+- `pane.rename`/`space.rename` without a name make Herdr ask for it; don't build your own prompt.
+- The mod reads hook state for terminals on this computer only (addresses without `/`).
+- An agent's working folder doesn't follow `cd`, so worktrees are found from `git worktree add` in tool input (a linked worktree whose `.git` file is < 3 minutes old) and from a hook's `cwd` inside a linked worktree.
+
+## Done when
+
+- `herdr-app check mods/spaces-tree` and `mods/tree-jump` pass; `layout.switch {"name":"main-tree"}` shows one sidebar list.
+- A space with two agents shows ▸; clicking it lists both; clicking the second focuses its pane in its tab.
+- ✎ on a terminal row asks for a name and the row shows it; ✕ closes the pane and the row goes.
+- A Claude Code agent asked to run two Explore subagents and `git worktree add` shows two `◐ … running` rows that turn `✓ … done`, and a `feature/...` row with `●1` after it writes an uncommitted file.
+- An agent waiting on a permission prompt appears under "Needs you" and gives its space a red badge; answering it removes both.
+- Dragging a shell row onto another space moves it to a new tab there, still running.
+- ⌘J lists agents, terminals and spaces; clicking one goes there.
