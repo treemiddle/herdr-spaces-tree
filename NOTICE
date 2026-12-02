@@ -8,4 +8,9 @@ subagents and worktrees listed under each space; rename/close/new buttons;
 "Needs you" section and attention badges; auto-unfold; drag to move a terminal
 between spaces; worktree git status.
 
+mods/tree-changes takes its diff view (file list, diff rows, the git read flags) from
+the "changes" mod shipped with the Herdr app, under the same license. Changes: it
+shows the changes of the subagent or worktree clicked in spaces-tree, since the
+work forked from origin's main branch, read ahead on hover, without committing.
+
 The layouts/main-tree.json layout is derived from Herdr's "main" layout.
