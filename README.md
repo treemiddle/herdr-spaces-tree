@@ -89,7 +89,7 @@ Herdr sees each terminal, not what happens inside an agent: subagents run in the
 
 | Agent | Subagents | Worktrees |
 | --- | --- | --- |
-| Claude Code | `PreToolUse` (Agent/Task), `SubagentStart`, `SubagentStop`. Claude's internal helpers (recaps, summaries) are left out | `git worktree add` in a Bash call, `EnterWorktree`, or a working folder inside a linked worktree |
+| Claude Code | `PreToolUse` (Agent/Task) starts the row, `SubagentStart`/`SubagentStop` follow it, and `PostToolUse` ends one that never reports them (web-fetch). Claude's internal helpers (recaps, summaries) are left out | `git worktree add` in a Bash call, `EnterWorktree`, or a working folder inside a linked worktree |
 | Codex | `SubagentStart`, `SubagentStop`, named after `spawn_agent`'s task; a finished turn ends any left running | the same, from `PostToolUse` |
 | Antigravity | `invoke_subagent` (`PostToolUse`), until the turn's `Stop` | the same, from `PostToolUse` |
 

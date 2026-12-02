@@ -67,7 +67,8 @@ def claude(hook, on):
         "PreToolUse": [{"matcher": "Agent|Task", "hooks": [cmd(hook, "claude")]}],
         "SubagentStart": [{"hooks": [cmd(hook, "claude")]}],
         "SubagentStop": [{"hooks": [cmd(hook, "claude")]}],
-        "PostToolUse": [{"matcher": "Bash|EnterWorktree|ExitWorktree", "hooks": [cmd(hook, "claude")]}],
+        "PostToolUse": [{"matcher": "Bash|EnterWorktree|ExitWorktree|Agent|Task", "hooks": [cmd(hook, "claude")]}],
+        "PostToolUseFailure": [{"matcher": "Agent|Task", "hooks": [cmd(hook, "claude")]}],
     }
     for event, entries in plan.items():
         set_entries(h, event, entries if on else [], hook)

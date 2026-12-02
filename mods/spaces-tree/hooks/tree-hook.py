@@ -231,21 +231,41 @@ def update(state, agent, event, data):
         state["session"] = session
 
     # --- subagents ---------------------------------------------------------
+    call_id = str(data.get("tool_use_id") or "")
     if event == "PreToolUse" and tool in SUBAGENT_TOOLS and isinstance(tin, dict):
-        pending.append({
-            "desc": tin.get("description") or tin.get("subagent_type") or "subagent",
-            "type": tin.get("subagent_type") or "",
-            "t": now,
-        })
+        desc = tin.get("description") or tin.get("subagent_type") or "subagent"
+        kind = tin.get("subagent_type") or ""
+        pending.append({"desc": desc, "type": kind, "t": now, "call": call_id})
+        # Shown from the call on: some subagents (web-fetch) never report SubagentStart/Stop.
+        if call_id:
+            subs[call_id] = {"name": desc, "type": kind, "status": "running", "start": now, "end": None}
+    elif agent == "claude" and event in ("PostToolUse", "PostToolUseFailure") and tool in SUBAGENT_TOOLS:
+        resp = data.get("tool_response")
+        resp = resp if isinstance(resp, dict) else {}
+        if resp.get("status") != "async_launched":
+            # Finished in the foreground, or refused: end its row, whether SubagentStart named it or not.
+            pending[:] = [p for p in pending if p.get("call") != call_id]
+            key = str(resp.get("agentId") or "")
+            entry = subs.get(key) or subs.get(call_id)
+            if entry and entry.get("status") == "running":
+                entry.update(status="done", end=now)
+            if event == "PostToolUseFailure" and call_id in subs and not key:
+                del subs[call_id]
     elif event == "SubagentStart":
         sid = str(data.get("agent_id") or data.get("subagent_id") or data.get("id") or f"s{now}")
         kind = str(data.get("agent_type") or data.get("subagent_type") or "")
         pick = next((p for p in pending if kind and p.get("type") == kind), None) or (pending[0] if pending else None)
         if pick:
             pending.remove(pick)
+        early = subs.pop(pick.get("call"), None) if pick and pick.get("call") else None
+        if agent == "claude" and not pick:
+            early = next((subs.pop(k) for k, s in list(subs.items())
+                          if k.startswith("toolu_") and s.get("status") == "running" and s.get("type") == kind), None)
         # Claude Code also runs internal helpers (recaps, summaries) as subagents with no
         # Agent tool call behind them: only list the ones the agent actually launched.
-        if agent != "claude" or pick:
+        if early:
+            subs[sid] = early
+        elif agent != "claude" or pick:
             subs[sid] = {"name": (pick or {}).get("desc") or kind or "subagent", "type": kind,
                          "status": "running", "start": now, "end": None}
     elif event == "SubagentStop":
