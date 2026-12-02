@@ -641,12 +641,12 @@ export default class Spaces extends View {
     }, []);
     const isActive = (r) => r.w.active || (r.wts ?? []).some((k) => k.w.active);
     this.terms = terminals();
-    // Auto: when the shown space changes, unfold it (and its repo's row) and fold the rest.
+    // Auto: when the shown space changes, unfold it (and its repo's row); spaces already open stay open.
     const shownId = flat.find((r) => r.w.active)?.w.id ?? null;
     if (this.auto && !collapsed && shownId !== this.autoFor) {
       this.autoFor = shownId;
       const group = rows.find(isActive);
-      this.open = new Set([group?.w.id, shownId].filter(Boolean));
+      [group?.w.id, shownId].filter(Boolean).forEach((id) => this.open.add(id));
       localStorage.setItem(OPEN_KEY, JSON.stringify([...this.open]));
     }
     // One child per space (row + its unfolded terminals), so activeAt still counts list children.
@@ -1161,7 +1161,7 @@ export default class Spaces extends View {
         .child(h_flex().gap(2).items_center()
           .when(!collapsed, el => el.child(div().id("space-auto").size(26).flex_none().flex().items_center().justify_center().rounded(6)
             .text_color(this.auto ? t.accent : t.dim).hover(s => s.bg(t.hover))
-            .tooltip(this.auto ? "Auto-unfold: on (the shown space opens, others fold)" : "Auto-unfold: off")
+            .tooltip(this.auto ? "Auto-unfold: on (the shown space opens, open ones stay open)" : "Auto-unfold: off")
             .on_click((_e, cx) => this.setAuto(!this.auto, cx))
             .child(svg("mods/workspace-chrome/layers.svg").size(14))))
           .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))

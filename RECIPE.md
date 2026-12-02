@@ -27,7 +27,7 @@ Herdr's `main` layout, with the sidebar's two lists (Spaces, Agents) replaced by
 - **Hover a terminal row**: the status gives way to ✎ (`pane.rename {pane}`: Herdr asks for the name) and ✕ (`pane.close {pane}`). Sub-agent rows: ✕ = `terminal.kill`. Done subagent rows: ✕ hides the row (`spaces-tree.hidden`, `<terminal>:<id>`, forgotten once the hook forgets it). Worktree rows without a space: a folder-plus button = `space.new {folder}`.
 - **Hover a space row**: the badge gives way to `+` (selects the space, then opens the shipped `new-menu` popup, 250×512) and ✎ (`space.rename {id}`).
 - **Drag a terminal row onto another space's row** (same machine): the target gets a 1px accent border; on release `terminal.park`, then after 400ms `space.select`, then after 200ms `terminal.keep {place: "tab"}`. Space rows still drag to reorder as in the shipped mod.
-- **Auto-unfold** (layers button, `spaces-tree.auto`): when the shown space changes, only it (and its repo's space) stays open.
+- **Auto-unfold** (layers button, `spaces-tree.auto`): when the shown space changes, it (and its repo's space) unfolds; spaces already open stay open.
 - **Pull request** `#N`: click runs `open <url>` (the row's own click doesn't fire). Tooltip: number, title, state.
 - **Needs you** rows: click selects the space and focuses the pane. Order: blocked first, then done, oldest first.
 - **Statuses**: working (spinner + time since it started working, seeded from the tab's `working_since`), blocked (red), done (blue, until seen), idle (dot only). Times for other statuses count from when the mod saw the change.

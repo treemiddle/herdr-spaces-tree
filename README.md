@@ -17,7 +17,7 @@ Herdr's Spaces list tells you which project you're in, and its Agents list tells
 - **Edit from the list**: hover a terminal for ✎ rename and ✕ close; hover a space for ✎ rename and `+`, which opens Herdr's new-tab menu (Claude Code, Codex, a terminal, a worktree) for that space.
 - **Working time**: a working agent shows a spinner and how long it has been at it; a blocked or done one shows how long it has waited.
 - **Drag to move**: drag a terminal or agent row onto another space. It moves into a new tab there and keeps running.
-- **Auto-unfold** (the layers button in the header): the space you're looking at opens and the one you left folds. Off by default.
+- **Auto-unfold** (the layers button in the header): the space you're looking at opens; spaces you already opened stay open. Off by default.
 - **Jump** (`cmd-j`): find any agent, terminal, sub-agent or space by name. With nothing typed, the ones that need you come first.
 
 Everything from Herdr's own Spaces list stays: machine groups, colors, drag to reorder, the right-click menu, branch and ahead/behind.
