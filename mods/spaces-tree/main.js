@@ -14,6 +14,20 @@ const OPEN_KEY = "spaces-tree.open";
 const AUTO_KEY = "spaces-tree.auto"; // "1": the shown space unfolds by itself, the one left folds
 const WT_STALE_MS = 20000; // how old a worktree's git status may get before it's asked again
 const ATTENTION_MAX = 6; // rows in "Needs you" before it says "+N more"
+const HIDDEN_KEY = "spaces-tree.hidden"; // finished subagents put away by hand: "<terminal>:<id>"
+const HINT_KEY = "spaces-tree.hooks-hint-off"; // "1": the missing-hooks line was dismissed
+const PR_STALE_MS = 3 * 60 * 1000; // how old a worktree's pull request may get before it's asked again
+const GH_PATHS = ["gh", "/opt/homebrew/bin/gh", "/usr/local/bin/gh"]; // the Dock's PATH often lacks Homebrew
+// Where each agent's hooks live, relative to home, and how a live agent's program names it.
+const HOOK_FILES = { claude: ".claude/settings.json", codex: ".codex/hooks.json", agy: ".gemini/config/hooks.json" };
+const AGENT_NAMES = { claude: "Claude Code", codex: "Codex", agy: "Antigravity" };
+function agentKind(program) {
+  const k = `${program?.key ?? ""} ${program?.name ?? ""}`.toLowerCase();
+  if (k.includes("claude")) return "claude";
+  if (k.includes("codex")) return "codex";
+  if (k.includes("antigravity") || /\bagy\b/.test(k)) return "agy";
+  return null;
+}
 
 // "3m", "1h", "2d"
 function duration(ms) {
@@ -148,12 +162,22 @@ export default class Spaces extends View {
     this.since = {}; // terminal -> { s, at }: its status and since when
     this.wtGit = {}; // worktree folder -> { dirty, ahead, behind, at }
     this.wtBusy = new Set();
+    this.wtPr = {}; // worktree folder -> { number, url, state, title, at }, { at } when it has none
+    this.prBusy = new Set();
+    this.gh = undefined; // the gh that runs, null when none does
+    try { this.hidden = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]")); } catch { this.hidden = new Set(); }
+    try { this.hintOff = localStorage.getItem(HINT_KEY) === "1"; } catch { this.hintOff = false; }
+    this.hookOk = {}; // claude | codex | agy -> its hooks call tree-hook.py
+    this.checkHooks(cx);
+    cx.timer.every(60000, (cx) => this.checkHooks(cx));
     this.dragKid = null; // { terminal, space, machine, label } while a terminal row is dragged
     this.dropOver = null;
     this.watchBridge(cx);
     cx.timer.every(5000, (cx) => cx.spawn(async (cx) => {
       await this.loadBridge();
       await this.refreshWorktreeGit();
+      cx.notify();
+      await this.refreshPrs();
       cx.notify();
     }));
     this.refreshMachines(cx);
@@ -173,6 +197,13 @@ export default class Spaces extends View {
       } catch {}
     }));
     this.bridge = next;
+    // Hidden subagents the hooks have since forgotten need not be remembered either.
+    const known = new Set(Object.entries(next).flatMap(([id, br]) => Object.keys(br?.subagents ?? {}).map((sid) => `${id}:${sid}`)));
+    const kept = [...this.hidden].filter((k) => known.has(k) || !next[k.split(":")[0]]);
+    if (kept.length !== this.hidden.size) {
+      this.hidden = new Set(kept);
+      try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(kept)); } catch {}
+    }
   }
 
   // Worktree folders on this computer: those agents' hooks reported and worktree spaces.
@@ -213,6 +244,98 @@ export default class Spaces extends View {
     if (s.ahead > 0) out.push(div().flex_none().text_size(11).text_color(t.ansi2).child(`↑${s.ahead}`));
     if (s.behind > 0) out.push(div().flex_none().text_size(11).text_color(t.ansi1).child(`↓${s.behind}`));
     return out;
+  }
+
+  async ghPath() {
+    if (this.gh !== undefined) return this.gh;
+    for (const p of GH_PATHS) {
+      try {
+        const r = await exec(p, ["--version"], { timeout: 4000 });
+        if (r.code === 0) return (this.gh = p);
+      } catch {}
+    }
+    return (this.gh = null);
+  }
+
+  // Each worktree's pull request (its branch's), at most every PR_STALE_MS. Needs gh, signed in.
+  async refreshPrs() {
+    const gh = await this.ghPath();
+    if (!gh) return;
+    const now = Date.now();
+    const due = this.worktreeFolders().filter((f) => !this.prBusy.has(f) && now - (this.wtPr[f]?.at ?? 0) > PR_STALE_MS);
+    for (const f of due) {
+      this.prBusy.add(f);
+      try {
+        const r = await exec(gh, ["pr", "view", "--json", "number,url,state,title"], { cwd: f, timeout: 10000 });
+        this.wtPr[f] = r.code === 0 ? { ...JSON.parse(r.stdout), at: Date.now() } : { at: Date.now() };
+      } catch {
+        this.wtPr[f] = { at: Date.now() };
+      }
+      this.prBusy.delete(f);
+    }
+  }
+
+  prOf(folder) {
+    const pr = this.wtPr[real(folder)] ?? this.wtPr[folder];
+    return pr?.number ? pr : null;
+  }
+
+  // "#6883": open green, merged purple, closed dim. Click: the pull request in the browser.
+  prBadge(folder, t, id) {
+    const pr = this.prOf(folder);
+    if (!pr) return [];
+    const color = { OPEN: t.ansi2, MERGED: t.ansi5 }[pr.state] ?? t.dim;
+    return [div()
+      .id(id)
+      .flex_none()
+      .px(3)
+      .rounded(4)
+      .text_size(11)
+      .text_color(color)
+      .hover((s) => s.bg(t.hover))
+      .cursor_pointer()
+      .tooltip(`#${pr.number} ${pr.title ?? ""} · ${String(pr.state ?? "").toLowerCase()} · click: open in browser`)
+      .on_click((_e, cx) => { cx.stop_propagation(); exec("open", [pr.url]).catch(() => {}); })
+      .child(`#${pr.number}`)];
+  }
+
+  isMerged(folder) {
+    return this.prOf(folder)?.state === "MERGED";
+  }
+
+  // Which agents' hooks call tree-hook.py (Codex also needs hooks switched on in config.toml).
+  checkHooks(cx) {
+    cx.spawn(async (cx) => {
+      const has = async (rel) => (await readTextFile(`${home()}/${rel}`).catch(() => null)) ?? "";
+      const next = {};
+      for (const [kind, rel] of Object.entries(HOOK_FILES)) next[kind] = (await has(rel)).includes("tree-hook.py");
+      if (next.codex) next.codex = /\[features\][^[]*\bhooks\s*=\s*true/.test(await has(".codex/config.toml"));
+      if (JSON.stringify(next) !== JSON.stringify(this.hookOk)) { this.hookOk = next; cx.notify(); }
+    });
+  }
+
+  // One line when an agent on this computer runs without the hooks, so its subagents can't show.
+  hookHint(t) {
+    if (this.hintOff) return null;
+    const kinds = new Set((this.ag ?? []).filter((a) => !String(a.address ?? "").includes("/")).map((a) => agentKind(a.program)));
+    const missing = [...kinds].filter((k) => k && this.hookOk[k] === false);
+    if (!missing.length) return null;
+    return h_flex().id("space-hooks-hint").h(26).flex_none().mx(8).mb(6).pl(8).pr(4).gap(6).items_center().rounded(7)
+      .bg(t.hover).text_size(11.5).text_color(t.muted)
+      .tooltip("Run install.sh from herdr-spaces-tree, then restart the agent")
+      .child(svg("mods/workspace-chrome/git-branch.svg").size(12).flex_none().text_color(t.dim))
+      .child(div().flex_1().min_w(0).truncate().child(`Install hooks to see subagents · ${missing.map((k) => AGENT_NAMES[k]).join(", ")}`))
+      .child(this.kidButton(t, "space-hooks-hint-x", "x", "Hide", (cx) => {
+        this.hintOff = true;
+        try { localStorage.setItem(HINT_KEY, "1"); } catch {}
+        cx.notify();
+      }));
+  }
+
+  hideSub(key, cx) {
+    this.hidden.add(key);
+    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...this.hidden])); } catch {}
+    cx.notify();
   }
 
   // Since when each terminal has had its status. Seeded from the tab's working_since.
@@ -679,7 +802,7 @@ export default class Spaces extends View {
       .text_color(t.dim)
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .tooltip(tip)
-      .on_click((_e, cx) => { cx.stop_propagation(); action(); })
+      .on_click((_e, cx) => { cx.stop_propagation(); action(cx); })
       .child(svg(`mods/workspace-chrome/${icon}.svg`).size(12));
   }
 
@@ -690,7 +813,7 @@ export default class Spaces extends View {
   }
 
   // One nested line under an agent: a sub-agent terminal, a hook-reported subagent or a worktree.
-  subRow(t, { id, ind, icon, label, detail, right, rightColor, tip, onClick, buttons = [], extra = [] }) {
+  subRow(t, { id, ind, icon, label, detail, right, rightColor, tip, onClick, buttons = [], extra = [], dim = false }) {
     const hovered = this.hoverKid === id;
     return h_flex()
       .id(id)
@@ -702,7 +825,7 @@ export default class Spaces extends View {
       .items_center()
       .rounded(7)
       .text_size(12)
-      .text_color(t.muted)
+      .text_color(dim ? t.dim : t.muted)
       .hover((s) => s.bg(t.hover))
       .cursor_pointer()
       .when(Boolean(tip), (el) => el.tooltip(tip))
@@ -743,7 +866,7 @@ export default class Spaces extends View {
     const br = this.bridge[p.terminal];
     const now = Date.now();
     const subs = Object.entries(br?.subagents ?? {})
-      .filter(([, s]) => s.status === "running" || now - (s.end ?? 0) * 1000 < SHOW_DONE_MS)
+      .filter(([sid, s]) => s.status === "running" || (now - (s.end ?? 0) * 1000 < SHOW_DONE_MS && !this.hidden.has(`${p.terminal}:${sid}`)))
       .sort(([, a], [, b]) => (a.start ?? 0) - (b.start ?? 0));
     for (const [sid, s] of subs) {
       const running = s.status === "running";
@@ -757,18 +880,21 @@ export default class Spaces extends View {
         rightColor: running ? (t.working ?? t.accent) : t.dim,
         tip: `${br.agent ?? "agent"} subagent · ${running ? "running" : "done"}`,
         onClick: () => run("pane.focus", { pane: p.pane }),
+        buttons: running ? [] : [this.kidButton(t, `space-hsub-x-${p.terminal}-${sid}`, "x", "Hide", (cx) => this.hideSub(`${p.terminal}:${sid}`, cx))],
       }));
     }
     for (const [top, wt] of Object.entries(br?.worktrees ?? {})) {
       const space = spaces().find((s) => real(s.folder) === real(top));
+      const merged = this.isMerged(top);
       out.push(this.subRow(t, {
         id: `space-wt-${p.terminal}-${top}`,
         ind,
         icon: svg("mods/workspace-chrome/git-branch.svg").size(12).flex_none().text_color(t.dim),
         label: wt.branch || base2(top),
         detail: base2(top) !== wt.branch ? base2(top) : null,
-        extra: this.wtBadges(top, t),
-        tip: `Worktree · ${top}${space ? " · click: its space" : ""}`,
+        extra: [...this.wtBadges(top, t), ...this.prBadge(top, t, `space-wt-pr-${p.terminal}-${top}`)],
+        dim: merged,
+        tip: `Worktree · ${top}${merged ? " · its pull request is merged" : ""}${space ? " · click: its space" : ""}`,
         onClick: () => (space ? run("space.select", { id: space.id }) : run("pane.focus", { pane: p.pane })),
         buttons: space ? [] : [this.kidButton(t, `space-wt-open-${p.terminal}-${top}`, "folder-plus", "Open as a space", () => run("space.new", { folder: top }))],
       }));
@@ -917,9 +1043,9 @@ export default class Spaces extends View {
           .child(chevron)
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
           .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name))))
-          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
+          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(tree && this.isMerged(place(w, panes())) ? t.dim : t.foreground).child(w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
-          .when(Boolean(tree), (el) => el.children(this.wtBadges(place(w, panes()), t, true)))
+          .when(Boolean(tree), (el) => el.children([...this.wtBadges(place(w, panes()), t, true), ...this.prBadge(place(w, panes()), t, `space-pr-${w.id}`)]))
           .when(this.hoverSpace !== w.id, (el) => el.child(this.attentionBadge(w, t)))
           // On hover: new agent/terminal, rename. Mouse-down is taken so the row doesn't also select or start a drag.
           .when(this.hoverSpace === w.id, (el) => el
@@ -1041,6 +1167,7 @@ export default class Spaces extends View {
           .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
             .on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg").size(14)))))
       .when(!collapsed, (el) => { const a = this.attention(t); return a ? el.child(a) : el; })
+      .when(!collapsed, (el) => { const h = this.hookHint(t); return h ? el.child(h) : el; })
       .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the active space out.
         .on_size_change((_size, cx) => { if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); } })
