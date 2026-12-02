@@ -12,6 +12,7 @@ Never fails the agent: every error exits 0 quietly.
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -98,6 +99,69 @@ def text_of(value):
         return str(value)
 
 
+def hc_json(*args):
+    exe = shutil.which("hc") or os.path.expanduser("~/.local/bin/hc")
+    if not os.path.isfile(exe):
+        return None
+    try:
+        r = subprocess.run([exe, *args, "--json"], capture_output=True, text=True, timeout=3)
+        return json.loads(r.stdout) if r.returncode == 0 else None
+    except Exception:
+        return None
+
+
+def seconds_running(pid):
+    try:
+        out = subprocess.run(["ps", "-o", "etime=", "-p", str(pid)], capture_output=True, text=True, timeout=2).stdout
+    except Exception:
+        return None
+    parts = out.strip().replace("-", ":").split(":")
+    if not out.strip() or not all(p.isdigit() for p in parts):
+        return None
+    total = 0
+    for p, unit in zip(reversed(parts), (1, 60, 3600, 86400)):
+        total += int(p) * unit
+    return total
+
+
+def newest_codex_terminal():
+    listing = hc_json("ls") or {}
+    best = None
+    for t in listing.get("terminals", []):
+        addr = t.get("address") or ""
+        if t.get("agent") != "codex" or "/" in addr:
+            continue
+        pid = ((hc_json("get", addr) or {}).get("foreground") or {}).get("pid")
+        age = seconds_running(pid) if pid else None
+        if age is not None and (best is None or age < best[0]):
+            best = (age, addr)
+    return best[1] if best else None
+
+
+def codex_terminal(event, data, term):
+    # Codex runs hooks from a shared app-server daemon, so HC_TERMINAL_ID is the terminal
+    # that started the daemon. Pair each session with the codex terminal started last.
+    session = data.get("session_id")
+    if not session:
+        return term
+    path = os.path.join(STATE_DIR, "codex-sessions.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            sessions = json.load(f)
+    except Exception:
+        sessions = {}
+    if event == "SessionStart" and session not in sessions:
+        found = newest_codex_terminal()
+        if found:
+            sessions[session] = found
+            sessions = dict(list(sessions.items())[-200:])
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(sessions, f)
+            os.replace(tmp, path)
+    return sessions.get(session) or term
+
+
 def main():
     agent = sys.argv[1] if len(sys.argv) > 1 else "agent"
     arg_event = sys.argv[2] if len(sys.argv) > 2 else ""
@@ -108,13 +172,15 @@ def main():
         data = {}
     if not isinstance(data, dict):
         data = {}
-    event = str(data.get("hook_event_name") or data.get("event") or arg_event)
+    event = str(data.get("hook_event_name") or data.get("hookEventName") or data.get("event") or arg_event)
     reply(agent, event)
 
     term = os.environ.get("HC_TERMINAL_ID")
     if not term:
         return  # not inside a Herdr terminal
     os.makedirs(STATE_DIR, exist_ok=True)
+    if agent == "codex":
+        term = codex_terminal(event, data, term)
     path = os.path.join(STATE_DIR, re.sub(r"[^A-Za-z0-9_.-]", "_", term) + ".json")
 
     import fcntl
@@ -143,7 +209,16 @@ def update(state, agent, event, data):
     pending = state.setdefault("pending", [])
     tool = str(data.get("tool_name") or data.get("tool") or "")
     tin = data.get("tool_input") if "tool_input" in data else data.get("input", {})
-    cwd = data.get("cwd") or data.get("workspace") or None
+    call = data.get("toolCall")  # Antigravity: {"name": ..., "args": {...}}
+    if isinstance(call, str):
+        try:
+            call = json.loads(call)
+        except Exception:
+            call = None
+    if isinstance(call, dict) and not tool:
+        tool = str(call.get("name") or "")
+        tin = call.get("args") or {}
+    cwd =data.get("cwd") or data.get("workspace") or None
     if isinstance(cwd, list):
         cwd = cwd[0] if cwd else None
 
@@ -179,11 +254,16 @@ def update(state, agent, event, data):
         if sid in subs:
             subs[sid].update(status="done", end=now)
         # An end with no recorded start is an internal helper (see SubagentStart): skip it.
+    elif agent == "codex" and event == "PostToolUse" and tool.endswith("spawn_agent") and isinstance(tin, dict):
+        # Codex reports spawn_agent before SubagentStart: keep its task name for that start.
+        pending.append({"desc": tin.get("task_name") or "subagent", "type": "", "t": now})
     elif agent != "claude" and re.search(r"sub_?agent", tool, re.I):
-        # Codex / Antigravity tool-shaped subagents: start on Pre, end on Post.
-        key = str(data.get("tool_use_id") or data.get("call_id") or tool)
-        desc = tin.get("description") or tin.get("task") or tin.get("prompt") if isinstance(tin, dict) else None
-        if event == "PreToolUse":
+        # Tool-shaped subagents: start on Pre, end on Post. Antigravity's invoke_subagent
+        # hands the task off and reports Post at once: it runs until the turn's Stop.
+        key = str(data.get("tool_use_id") or data.get("call_id") or (call or {}).get("id") or tool)
+        desc = (tin.get("description") or tin.get("task") or tin.get("prompt")
+                or tin.get("Role") or tin.get("Prompt")) if isinstance(tin, dict) else None
+        if event == "PreToolUse" or (event == "PostToolUse" and agent == "agy"):
             subs[key] = {"name": str(desc or tool)[:80], "type": tool, "status": "running", "start": now, "end": None}
         elif event == "PostToolUse":
             entry = subs.setdefault(key, {"name": str(desc or tool)[:80], "type": tool, "start": now})
