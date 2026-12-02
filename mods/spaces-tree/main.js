@@ -14,7 +14,7 @@ const OPEN_KEY = "spaces-tree.open";
 const AUTO_KEY = "spaces-tree.auto"; // "1": the shown space unfolds by itself, the one left folds
 const WT_STALE_MS = 20000; // how old a worktree's git status may get before it's asked again
 const ATTENTION_MAX = 6; // rows in "Needs you" before it says "+N more"
-const HIDDEN_KEY = "spaces-tree.hidden"; // finished subagents put away by hand: "<terminal>:<id>"
+const HIDDEN_KEY = "spaces-tree.hidden"; // rows put away by hand: "<terminal>:<subagent id>", "<terminal>:wt:<folder>:<since>"
 const HINT_KEY = "spaces-tree.hooks-hint-off"; // "1": the missing-hooks line was dismissed
 const PR_STALE_MS = 3 * 60 * 1000; // how old a worktree's pull request may get before it's asked again
 const GH_PATHS = ["gh", "/opt/homebrew/bin/gh", "/usr/local/bin/gh"]; // the Dock's PATH often lacks Homebrew
@@ -197,8 +197,11 @@ export default class Spaces extends View {
       } catch {}
     }));
     this.bridge = next;
-    // Hidden subagents the hooks have since forgotten need not be remembered either.
-    const known = new Set(Object.entries(next).flatMap(([id, br]) => Object.keys(br?.subagents ?? {}).map((sid) => `${id}:${sid}`)));
+    // Hidden subagents and worktrees the hooks have since forgotten need not be remembered either.
+    const known = new Set(Object.entries(next).flatMap(([id, br]) => [
+      ...Object.keys(br?.subagents ?? {}).map((sid) => `${id}:${sid}`),
+      ...Object.entries(br?.worktrees ?? {}).map(([top, wt]) => `${id}:wt:${top}:${wt.since}`),
+    ]));
     const kept = [...this.hidden].filter((k) => known.has(k) || !next[k.split(":")[0]]);
     if (kept.length !== this.hidden.size) {
       this.hidden = new Set(kept);
@@ -884,6 +887,8 @@ export default class Spaces extends View {
       }));
     }
     for (const [top, wt] of Object.entries(br?.worktrees ?? {})) {
+      const hideKey = `${p.terminal}:wt:${top}:${wt.since}`;
+      if (this.hidden.has(hideKey)) continue;
       const space = spaces().find((s) => real(s.folder) === real(top));
       const merged = this.isMerged(top);
       out.push(this.subRow(t, {
@@ -896,7 +901,10 @@ export default class Spaces extends View {
         dim: merged,
         tip: `Worktree · ${top}${merged ? " · its pull request is merged" : ""}${space ? " · click: its space" : ""}`,
         onClick: () => (space ? run("space.select", { id: space.id }) : run("pane.focus", { pane: p.pane })),
-        buttons: space ? [] : [this.kidButton(t, `space-wt-open-${p.terminal}-${top}`, "folder-plus", "Open as a space", () => run("space.new", { folder: top }))],
+        buttons: [
+          ...(space ? [] : [this.kidButton(t, `space-wt-open-${p.terminal}-${top}`, "folder-plus", "Open as a space", () => run("space.new", { folder: top }))]),
+          this.kidButton(t, `space-wt-x-${p.terminal}-${top}`, "x", "Hide (the folder stays)", (cx) => this.hideSub(hideKey, cx)),
+        ],
       }));
     }
     return out;
