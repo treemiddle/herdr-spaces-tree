@@ -11,7 +11,8 @@ Herdr's Spaces list tells you which project you're in, and its Agents list tells
 ## Features
 
 - **Spaces fold open**: each space has a ▸/▾ toggle that lists every terminal and agent in it, in tab order, with its icon, its own title and its status. Click one to go straight to it, across spaces and tabs. Herdr's worktree spaces fold into their repo's space.
-- **Subagents and worktrees under their agent**: while an agent works, its subagents appear under it (`◐ running`, then `✓ done` for 10 minutes), and so does every git worktree it creates or moves into, with its branch, uncommitted changes (`●3`) and commits ahead/behind (`↑1 ↓2`). Sub-agents started with `hc run` are listed too. Works with Claude Code, Codex and Antigravity through a small hook.
+- **Subagents and worktrees under their agent**: while an agent works, its subagents appear under it (`◐ running`, then `✓ done` for 10 minutes; hover a done one for ✕ to put it away now), and so does every git worktree it creates or moves into, with its branch, uncommitted changes (`●3`) and commits ahead/behind (`↑1 ↓2`). Sub-agents started with `hc run` are listed too. Works with Claude Code, Codex and Antigravity through a small hook; when an agent here runs without it, a line at the top says so.
+- **Pull requests on worktrees**: a worktree whose branch has a pull request shows its number (`#123`: green open, purple merged, grey closed). Click it to open the pull request; a merged one's worktree is dimmed. Needs [`gh`](https://cli.github.com), signed in.
 - **Needs you**: agents that are blocked or finished unseen, from every space, gathered above the spaces with how long they've waited. Each space gets a badge with its count, even folded. It replaces Herdr's separate Agents list and disappears when nothing needs you.
 - **Edit from the list**: hover a terminal for ✎ rename and ✕ close; hover a space for ✎ rename and `+`, which opens Herdr's new-tab menu (Claude Code, Codex, a terminal, a worktree) for that space.
 - **Working time**: a working agent shows a spinner and how long it has been at it; a blocked or done one shows how long it has waited.
@@ -89,23 +90,26 @@ Herdr sees each terminal, not what happens inside an agent: subagents run in the
 | Agent | Subagents | Worktrees |
 | --- | --- | --- |
 | Claude Code | `PreToolUse` (Agent/Task), `SubagentStart`, `SubagentStop`. Claude's internal helpers (recaps, summaries) are left out | `git worktree add` in a Bash call, `EnterWorktree`, or a working folder inside a linked worktree |
-| Codex | `SubagentStart`, `SubagentStop`; a finished turn ends any left running | the same, from `PostToolUse` |
-| Antigravity | best effort: tool calls with "subagent" in their name | the same, from `PostToolUse` |
+| Codex | `SubagentStart`, `SubagentStop`, named after `spawn_agent`'s task; a finished turn ends any left running | the same, from `PostToolUse` |
+| Antigravity | `invoke_subagent` (`PostToolUse`), until the turn's `Stop` | the same, from `PostToolUse` |
+
+Interactive Codex runs its hooks from a shared `codex app-server` daemon, whose `HC_TERMINAL_ID` is the terminal that started the daemon. So when a Codex session starts, the hook pairs it with the Codex terminal that started last (`hc ls`, `hc get`, `ps`) and keeps the pair in `codex-sessions.json`.
 
 The hook takes about 0.1 s, never blocks the agent, and exits 0 on any error.
 
 ## What it runs
 
-- `spaces-tree`: everything the shipped `spaces` mod runs (read-only `git rev-parse`, `git symbolic-ref`, `git rev-list` in your spaces' folders, `watchFolder` on those repos, `hc machine ls --json`; Connect on a rebuilt machine runs `hc machine rm` and `hc machine add`). It adds read-only `git status --porcelain=2 --branch` in the worktrees it shows, at most every 20 s each, `mkdir -p ~/.local/state/spaces-tree`, and reads the files there.
-- `tree-hook.py` (run by your agents' hooks): reads the hook's input, runs read-only `git rev-parse`, `git worktree list`, `git branch --show-current` in folders the agent used, and writes `~/.local/state/spaces-tree/<terminal>.json`.
+- `spaces-tree`: everything the shipped `spaces` mod runs (read-only `git rev-parse`, `git symbolic-ref`, `git rev-list` in your spaces' folders, `watchFolder` on those repos, `hc machine ls --json`; Connect on a rebuilt machine runs `hc machine rm` and `hc machine add`). It adds read-only `git status --porcelain=2 --branch` in the worktrees it shows, at most every 20 s each, `gh pr view --json number,url,state,title` there at most every 3 minutes each (when `gh` is installed), `open <url>` when you click a pull request, `mkdir -p ~/.local/state/spaces-tree`, and reads the files there. Every minute it reads your agents' hook settings (the files `install.sh` edits, and `~/.codex/config.toml`) to see whether the hook is in them.
+- `tree-hook.py` (run by your agents' hooks): reads the hook's input, runs read-only `git rev-parse`, `git worktree list`, `git branch --show-current` in folders the agent used, and writes `~/.local/state/spaces-tree/<terminal>.json`. When a Codex session starts it also runs `hc ls`, `hc get` and `ps`.
 - `tree-jump`: nothing; it only reads Herdr's live data.
 - `install.sh` / `uninstall.sh`: edit `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.gemini/config/hooks.json` and Herdr's `keys.json`, touching only their own entries, after a backup.
 
-Nothing is sent over the network.
+Only `gh pr view` reaches the network (GitHub, as your `gh` login); nothing else is sent anywhere.
 
 ## Limits
 
 - Subagents and worktrees are tracked for terminals on this computer. Terminals on other machines (`hc machine`) show in the tree without them.
+- Two interactive Codex sessions started within the same few seconds can be paired with each other's terminal.
 - A moved terminal opens in a new tab; its tab name doesn't come along.
 - How long an agent has been blocked or done counts from when the sidebar saw it change, so it starts over when Herdr restarts. Working time comes from Herdr.
 
