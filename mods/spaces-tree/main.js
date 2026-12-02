@@ -947,12 +947,14 @@ export default class Spaces extends View {
       if (this.hidden.has(hideKey)) continue;
       const space = spaces().find((s) => (s.machine ?? null) === on && real(s.folder) === real(top));
       const merged = this.isMerged(top);
+      const detached = !wt.branch || wt.branch === "(detached)";
       out.push(this.subRow(t, {
         id: `space-wt-${p.terminal}-${top}`,
         ind,
         icon: svg("mods/workspace-chrome/git-branch.svg").size(12).flex_none().text_color(t.dim),
-        label: wt.branch || base2(top),
-        detail: base2(top) !== wt.branch ? base2(top) : null,
+        // No branch (made with --detach): its folder names it.
+        label: detached ? base2(top) : wt.branch,
+        detail: detached || base2(top) === wt.branch ? null : base2(top),
         extra: [...this.wtBadges(top, t), ...this.prBadge(top, t, `space-wt-pr-${p.terminal}-${top}`)],
         dim: merged,
         tip: `Worktree · ${top}${merged ? " · its pull request is merged" : ""}${space ? " · click: its space and its changes" : " · click: its changes"}`,

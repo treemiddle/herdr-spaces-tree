@@ -16,7 +16,7 @@ Herdr's `main` layout, with the sidebar's two lists (Spaces, Agents) replaced by
 - **Under each agent** (24px rows, indented 14px more, starting with a dim `└`):
   - Herdr sub-agents (`terminals()` whose `parent` is this terminal and that have no pane): icon, name, status dot.
   - Hook-reported subagents: `◐` (running, working color) or `✓` (done, dim), the task description, the subagent type, and `running`/`done`.
-  - Hook-reported worktrees: `git-branch.svg`, branch, folder name when different, then `●N` (uncommitted, ansi3), `↑N` (ansi2), `↓N` (ansi1), then the pull request `#N` (11px; OPEN ansi2, MERGED ansi5, else dim). A merged one's row is drawn in the dim color.
+  - Hook-reported worktrees: `git-branch.svg`, branch (the folder name when it has none: made with `--detach`), folder name when different, then `●N` (uncommitted, ansi3), `↑N` (ansi2), `↓N` (ansi1), then the pull request `#N` (11px; OPEN ansi2, MERGED ansi5, else dim). A merged one's row is drawn in the dim color.
 - Worktree spaces (Herdr's `└─` rows under their repo's space) fold into that space and show after its terminals, with their own chevron, `●N` and `#N`; a merged one's name is dim.
 - **⌘J** (`tree-jump`, a 560px popup at the top, 70% of the window high): a search field, then up to 60 rows of 32px: icon, name, space · branch, status (spinner or dot).
 
