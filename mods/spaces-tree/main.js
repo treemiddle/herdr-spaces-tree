@@ -335,6 +335,18 @@ export default class Spaces extends View {
       }));
   }
 
+  // Show a row's changes in the tree-changes panel at the right, at once. The tab bar restores
+  // each space's panel when the click moves to another space, which can close it: open it again then.
+  showChanges(view, cx) {
+    setShared("spaces-tree.view", { ...view, at: Date.now() });
+    const open = () => {
+      run("layout.select", { stack: "panel-body", child: "tree-changes" });
+      run("layout.show", { id: "panel" });
+    };
+    open();
+    cx.timer.after(350, open);
+  }
+
   hideSub(key, cx) {
     this.hidden.add(key);
     try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...this.hidden])); } catch {}
@@ -816,7 +828,7 @@ export default class Spaces extends View {
   }
 
   // One nested line under an agent: a sub-agent terminal, a hook-reported subagent or a worktree.
-  subRow(t, { id, ind, icon, label, detail, right, rightColor, tip, onClick, buttons = [], extra = [], dim = false }) {
+  subRow(t, { id, ind, icon, label, detail, right, rightColor, tip, onClick, buttons = [], extra = [], dim = false, changes = null }) {
     const hovered = this.hoverKid === id;
     return h_flex()
       .id(id)
@@ -833,10 +845,12 @@ export default class Spaces extends View {
       .cursor_pointer()
       .when(Boolean(tip), (el) => el.tooltip(tip))
       .on_hover((h, cx) => {
+        // tree-changes reads a hovered row's changes ahead, so its click shows them at once.
+        if (h && changes) { const s = globalThis[Symbol.for("spaces-tree.tree-changes.v2")]; if (s) s.wanted = changes; }
         const next = h ? id : this.hoverKid === id ? null : this.hoverKid;
         if (next !== this.hoverKid) { this.hoverKid = next; cx.notify(); }
       })
-      .on_click(() => onClick?.())
+      .on_click((_e, cx) => onClick?.(cx))
       .child(div().flex_none().text_color(t.dim).text_size(11).child("└"))
       .child(icon)
       .child(div().flex_1().min_w(0).truncate().child(label))
@@ -881,8 +895,13 @@ export default class Spaces extends View {
         detail: s.type && s.type !== s.name ? s.type : null,
         right: running ? "running" : "done",
         rightColor: running ? (t.working ?? t.accent) : t.dim,
-        tip: `${br.agent ?? "agent"} subagent · ${running ? "running" : "done"}`,
-        onClick: () => run("pane.focus", { pane: p.pane }),
+        extra: s.files?.length ? [div().flex_none().text_size(11).text_color(t.dim).child(`${s.files.length} ${s.files.length === 1 ? "file" : "files"}`)] : [],
+        tip: `${br.agent ?? "agent"} subagent · ${running ? "running" : "done"}${s.files?.length ? " · click: the files it changed" : ""}`,
+        onClick: (cx) => {
+          run("pane.focus", { pane: p.pane });
+          if (s.files?.length) this.showChanges({ kind: "subagent", title: s.name || "subagent", files: s.files }, cx);
+        },
+        changes: s.files?.length ? { kind: "subagent", title: s.name || "subagent", files: s.files } : null,
         buttons: running ? [] : [this.kidButton(t, `space-hsub-x-${p.terminal}-${sid}`, "x", "Hide", (cx) => this.hideSub(`${p.terminal}:${sid}`, cx))],
       }));
     }
@@ -899,8 +918,12 @@ export default class Spaces extends View {
         detail: base2(top) !== wt.branch ? base2(top) : null,
         extra: [...this.wtBadges(top, t), ...this.prBadge(top, t, `space-wt-pr-${p.terminal}-${top}`)],
         dim: merged,
-        tip: `Worktree · ${top}${merged ? " · its pull request is merged" : ""}${space ? " · click: its space" : ""}`,
-        onClick: () => (space ? run("space.select", { id: space.id }) : run("pane.focus", { pane: p.pane })),
+        tip: `Worktree · ${top}${merged ? " · its pull request is merged" : ""}${space ? " · click: its space and its changes" : " · click: its changes"}`,
+        onClick: (cx) => {
+          space ? run("space.select", { id: space.id }) : run("pane.focus", { pane: p.pane });
+          this.showChanges({ kind: "worktree", title: base2(top), folder: top }, cx);
+        },
+        changes: { kind: "worktree", title: base2(top), folder: top },
         buttons: [
           ...(space ? [] : [this.kidButton(t, `space-wt-open-${p.terminal}-${top}`, "folder-plus", "Open as a space", () => run("space.new", { folder: top }))]),
           this.kidButton(t, `space-wt-x-${p.terminal}-${top}`, "x", "Hide (the folder stays)", (cx) => this.hideSub(hideKey, cx)),

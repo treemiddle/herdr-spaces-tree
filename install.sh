@@ -27,7 +27,7 @@ echo "Herdr app folder: $APP"
 echo "- mods"
 mkdir -p "$APP/mods" "$APP/layouts"
 BACKUP="$APP/backups/spaces-tree-$STAMP" # outside mods/, so Herdr doesn't load old copies
-for m in spaces-tree tree-jump; do
+for m in spaces-tree tree-jump tree-changes; do
   if [ -d "$APP/mods/$m" ]; then mkdir -p "$BACKUP"; mv "$APP/mods/$m" "$BACKUP/$m"; echo "  kept your old $m in $BACKUP"; fi
   cp -R "$HERE/mods/$m" "$APP/mods/$m"
   herdr-app check "$APP/mods/$m" 2>/dev/null | grep -q "check passed" && echo "  $m ok" || echo "  $m: herdr-app check failed, see: herdr-app check $APP/mods/$m"

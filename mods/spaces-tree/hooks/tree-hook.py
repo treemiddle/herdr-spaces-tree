@@ -19,6 +19,11 @@ import time
 
 STATE_DIR = os.path.expanduser("~/.local/state/spaces-tree")
 SUBAGENT_TOOLS = {"Agent", "Task"}  # Claude Code
+EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}  # Claude Code: files a subagent changed
+AGY_EDIT_TOOLS = {"edit_file", "write_file", "write_to_file", "create_file", "delete_file",
+                  "replace_file_content", "multi_replace_file_content"}
+PATCH_FILE = re.compile(r"^\*\*\* (?:Update File|Add File|Delete File|Move to): (.+)$", re.M)  # Codex apply_patch
+KEEP_FILES = 300
 KEEP_DONE = 15 * 60  # forget finished subagents after this many seconds
 KEEP_RUNNING = 6 * 3600  # and "running" ones that never reported an end
 
@@ -201,6 +206,16 @@ def main():
             os.replace(tmp, path)
 
 
+def add_file(entry, path, cwd):
+    if not entry or not path:
+        return
+    path = os.path.normpath(path if os.path.isabs(path) or not cwd else os.path.join(cwd, path))
+    files = entry.setdefault("files", [])
+    if path not in files:
+        files.append(path)
+        del files[:-KEEP_FILES]
+
+
 def update(state, agent, event, data):
     now = time.time()
     state["agent"] = agent
@@ -222,8 +237,21 @@ def update(state, agent, event, data):
     if isinstance(cwd, list):
         cwd = cwd[0] if cwd else None
 
+    # Antigravity runs each subagent as a conversation of its own: bind it to its row.
+    conv = str(data.get("conversationId") or "") if agent == "agy" else ""
+    owner = next((s for s in subs.values() if conv and s.get("conv") == conv), None)
+    if agent == "agy" and event == "PreInvocation" and conv and not owner and conv != state.get("session"):
+        waiting = [s for s in subs.values() if s.get("type") == "invoke_subagent" and s.get("status") == "running"
+                   and not s.get("conv") and now - (s.get("start") or 0) < 60]
+        if waiting:
+            owner = max(waiting, key=lambda s: s.get("start") or 0)
+            owner["conv"] = conv
+        else:
+            seen = state.setdefault("convs", [])
+            seen[:] = [c for c in seen if now - c["t"] < 60][-5:] + [{"id": conv, "t": now}]
+
     session = data.get("session_id") or data.get("conversation_id") or data.get("thread_id")
-    if event in ("SessionStart", "PreInvocation") and session and session != state.get("session"):
+    if agent != "agy" and event in ("SessionStart", "PreInvocation") and session and session != state.get("session"):
         source = data.get("source")
         if event == "SessionStart" and source in (None, "startup", "clear"):
             subs.clear()
@@ -285,14 +313,40 @@ def update(state, agent, event, data):
                 or tin.get("Role") or tin.get("Prompt")) if isinstance(tin, dict) else None
         if event == "PreToolUse" or (event == "PostToolUse" and agent == "agy"):
             subs[key] = {"name": str(desc or tool)[:80], "type": tool, "status": "running", "start": now, "end": None}
+            if agent == "agy":
+                state.setdefault("session", conv)
+                seen = state.get("convs") or []
+                bound = {s.get("conv") for s in subs.values()}
+                early = next((c for c in reversed(seen) if c["id"] != conv and c["id"] not in bound and now - c["t"] < 60), None)
+                if early:
+                    subs[key]["conv"] = early["id"]
+                    seen.remove(early)
         elif event == "PostToolUse":
             entry = subs.setdefault(key, {"name": str(desc or tool)[:80], "type": tool, "start": now})
             entry.update(status="done", end=now)
+    # Files a subagent changed. Claude and Codex tag a subagent's own tool calls with its
+    # agent_id; Antigravity's come from the subagent's conversation.
+    if event == "PostToolUse" and isinstance(tin, dict):
+        if agent == "claude" and tool in EDIT_TOOLS:
+            add_file(subs.get(str(data.get("agent_id") or "")), tin.get("file_path") or tin.get("notebook_path"), cwd)
+        elif agent == "codex" and tool == "apply_patch":
+            entry = subs.get(str(data.get("agent_id") or ""))
+            patch = tin.get("command") or tin.get("patch") or tin.get("input") or ""
+            for changed in PATCH_FILE.findall(patch if isinstance(patch, str) else text_of(patch)):
+                add_file(entry, changed.strip(), cwd)
+        elif agent == "agy" and tool in AGY_EDIT_TOOLS:
+            add_file(owner, tin.get("Path") or tin.get("TargetFile") or tin.get("AbsolutePath") or tin.get("FilePath"), cwd)
     if event == "Stop" and agent != "claude":
-        # No reliable SubagentStop there: a finished turn ends its subagents.
-        for s in subs.values():
-            if s.get("status") == "running":
-                s.update(status="done", end=now)
+        if owner:
+            # An Antigravity subagent's own conversation ended: so has it.
+            if owner.get("status") == "running":
+                owner.update(status="done", end=now)
+        else:
+            # No reliable SubagentStop otherwise: a finished turn ends its subagents, except
+            # Antigravity ones running in a conversation of their own, which end with it.
+            for s in subs.values():
+                if s.get("status") == "running" and not s.get("conv"):
+                    s.update(status="done", end=now)
 
     pending[:] = [p for p in pending if now - p.get("t", 0) < 120]
     for sid in [k for k, s in subs.items()
@@ -302,7 +356,7 @@ def update(state, agent, event, data):
 
     # --- worktrees ---------------------------------------------------------
     text = text_of(tin) + " " + tool
-    if event == "PostToolUse" and re.search(r"worktree", text, re.I):
+    if event == "PostToolUse" and tool not in EDIT_TOOLS and re.search(r"worktree", text, re.I):
         for top, branch, repo in new_worktrees(text, cwd):
             wts.setdefault(top, {"since": now}).update(branch=branch, repo=repo)
     if cwd and cwd != state.get("cwd"):
@@ -311,7 +365,7 @@ def update(state, agent, event, data):
         if info:
             top, branch, repo = info
             wts.setdefault(top, {"since": now}).update(branch=branch, repo=repo)
-    if event == "PostToolUse" and re.search(r"\bgit\b.*\b(checkout|switch|branch)\b", text):
+    if event == "PostToolUse" and tool not in EDIT_TOOLS and re.search(r"\bgit\b.*\b(checkout|switch|branch)\b", text):
         for top, w in wts.items():
             b = git(top, "branch", "--show-current")
             if b:

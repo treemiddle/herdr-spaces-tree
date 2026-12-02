@@ -136,6 +136,14 @@
                         "mod": "changes"
                       },
                       "children": []
+                    },
+                    {
+                      "id": "tree-changes",
+                      "type": "block",
+                      "content": {
+                        "mod": "tree-changes"
+                      },
+                      "children": []
                     }
                   ],
                   "active": "files"
