@@ -22,6 +22,8 @@ Herdr's Spaces list tells you which project you're in, and its Agents list tells
 
 Everything from Herdr's own Spaces list stays: machine groups, colors, drag to reorder, the right-click menu, branch and ahead/behind.
 
+To have one agent ask another by the name you gave its pane ("ask review1 to check this"), see [herdr-names](https://github.com/treemiddle/herdr-names).
+
 ### See it
 
 | | |
