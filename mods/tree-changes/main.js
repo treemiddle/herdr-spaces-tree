@@ -63,10 +63,10 @@ const FRESH_MS = 3000;           // a listing this new isn't read again on hover
 // Shared by every copy and by spaces-tree, which asks for a row on hover (store.wanted)
 // so the click finds it read.
 const store = globalThis[Symbol.for("spaces-tree.tree-changes.v2")] ??= { results: new Map(), loads: new Map(), bases: new Map(), wanted: null };
-const targetKey = (v) => v ? JSON.stringify([v.kind, v.folder ?? null, v.files ?? null]) : null;
+const targetKey = (v) => v ? JSON.stringify([v.on ?? null, v.kind, v.folder ?? null, v.files ?? null]) : null;
 const viewKey = (v) => v ? JSON.stringify([targetKey(v), v.at]) : null;
 const folderOf = (v) => v.kind === "subagent" ? dirOf(v.files?.[0] ?? v.folder ?? "") : v.folder;
-const git = (root, args) => exec("git", [...READ, ...args], { cwd: root });
+const git = (root, args, on) => exec("git", [...READ, ...args], { cwd: root, on });
 
 function parseList(view, stdout) {
   const [head, names = ""] = stdout.split(SEP);
@@ -81,17 +81,17 @@ function parseList(view, stdout) {
   return { root, from: { rev, label }, files, only };
 }
 
-async function diffLines(root, rev, file) {
+async function diffLines(root, rev, file, on) {
   if (!file) return [];
   if (file.quiet) return ["No change left in this file (committed since, or put back)"];
   if (file.fresh) {
-    const text = await readTextFile(`${root}/${file.path}`).catch(() => null);
+    const text = await readTextFile(`${root}/${file.path}`, { on }).catch(() => null);
     if (text === null) return ["Cannot preview this file (binary, too large, or unreadable)"];
     if (text.includes("\0")) return ["Binary file · no text diff"];
     file.add = countLines(text);
     return [`@@ -0,0 +1,${file.add} @@`, ...text.slice(0, 400000).replace(/\n$/, "").split("\n").slice(0, 1500).map((l) => `+${l}`)];
   }
-  const r = await git(root, ["diff", rev, "--no-ext-diff", "--no-textconv", "--no-color", "--", file.path]);
+  const r = await git(root, ["diff", rev, "--no-ext-diff", "--no-textconv", "--no-color", "--", file.path], on);
   if (r.code !== 0) throw new Error(r.stderr);
   const all = r.stdout.replace(/\n$/, "").split("\n"), first = all.findIndex((l) => l.startsWith("@@"));
   return (first < 0 ? [file.binary ? "Binary file changed" : "No text diff available"] : all.slice(first))
@@ -100,21 +100,21 @@ async function diffLines(root, rev, file) {
 
 // Reads a row's changes; onList gets the file list as soon as it's known, before the counts.
 async function readChanges(view, open, onList) {
-  const folder = folderOf(view), known = store.bases.get(folder);
+  const folder = folderOf(view), on = view.on ?? null, baseKey = JSON.stringify([on, folder]), known = store.bases.get(baseKey);
   const base = known && Date.now() - known.at < BASE_MS ? known : null;
   const files = view.kind === "subagent" ? view.files ?? [] : [];
-  const r = await exec("sh", ["-c", LIST, "sh", folder, view.kind, base?.rev ?? "", base?.label ?? "", ...files], { cwd: folder });
+  const r = await exec("sh", ["-c", LIST, "sh", folder, view.kind, base?.rev ?? "", base?.label ?? "", ...files], { cwd: folder, on });
   if (r.code !== 0) return { error: r.code === 3 ? "Not a git repository" : (r.stderr.trim() || "Cannot read this folder") };
   const list = parseList(view, r.stdout);
-  store.bases.set(folder, { ...list.from, at: base?.at ?? Date.now() });
+  store.bases.set(baseKey, { ...list.from, at: base?.at ?? Date.now() });
   const scope = list.only ? ["--", ...list.only] : [];
   const pick = (fs) => (open && fs.find((f) => f.path === open)) || fs.find((f) => !f.quiet);
   onList?.(list);
   const guess = pick(list.files);
   const [numstat, others, early] = await Promise.all([
-    git(list.root, ["diff", list.from.rev, "--numstat", "-z", "--no-renames", ...scope]),
-    git(list.root, ["ls-files", "--others", "--exclude-standard", "-z", ...scope]),
-    diffLines(list.root, list.from.rev, guess).catch((e) => [`Cannot preview this diff: ${e}`]),
+    git(list.root, ["diff", list.from.rev, "--numstat", "-z", "--no-renames", ...scope], on),
+    git(list.root, ["ls-files", "--others", "--exclude-standard", "-z", ...scope], on),
+    diffLines(list.root, list.from.rev, guess, on).catch((e) => [`Cannot preview this diff: ${e}`]),
   ]);
   const stats = {};
   for (const entry of numstat.stdout.split("\0")) {
@@ -127,8 +127,8 @@ async function readChanges(view, open, onList) {
   // A subagent's file with nothing left to show: committed since, or put back.
   for (const path of list.only ?? []) if (!seen.has(path)) all.push({ path, status: "·", quiet: true, add: 0, del: 0 });
   const shown = all.slice(0, MAX_FILES), first = pick(shown);
-  const lines = first?.path === guess?.path ? early : await diffLines(list.root, list.from.rev, first).catch((e) => [`Cannot preview this diff: ${e}`]);
-  return { root: list.root, from: list.from, files: shown, limited: all.length > MAX_FILES, open: first?.path ?? null, lines, at: Date.now() };
+  const lines = first?.path === guess?.path ? early : await diffLines(list.root, list.from.rev, first, on).catch((e) => [`Cannot preview this diff: ${e}`]);
+  return { root: list.root, on, from: list.from, files: shown, limited: all.length > MAX_FILES, open: first?.path ?? null, lines, at: Date.now() };
 }
 
 // One read per row at a time: a click while its hover read runs waits for that one.
@@ -161,7 +161,7 @@ export default class TreeChanges extends View {
   }
 
   show(res) {
-    this.root = res.root; this.from = res.from; this.files = res.files ?? []; this.limited = res.limited ?? false;
+    this.root = res.root; this.on = res.on ?? null; this.from = res.from; this.files = res.files ?? []; this.limited = res.limited ?? false;
     this.open = res.open ?? null; this.setLines(res.lines ?? []); this.error = res.error ?? null;
   }
 
@@ -173,7 +173,7 @@ export default class TreeChanges extends View {
       try {
         const res = await load(view, this.open, (list) => {
           // The list before its counts, when nothing is shown yet.
-          if (key === this.key && !this.files.length) { this.root = list.root; this.from = list.from; this.files = list.files; cx.notify(); }
+          if (key === this.key && !this.files.length) { this.root = list.root; this.on = view.on ?? null; this.from = list.from; this.files = list.files; cx.notify(); }
         });
         if (key === this.key) this.show(res);
       } catch (e) { if (key === this.key) this.error = String(e); }
@@ -193,7 +193,7 @@ export default class TreeChanges extends View {
     const key = this.key, file = this.files.find((f) => f.path === path);
     if (this.open) cx.spawn(async (cx) => {
       let lines;
-      try { lines = await diffLines(this.root, this.from.rev, file); } catch (e) { lines = [`Cannot preview this diff: ${e}`]; }
+      try { lines = await diffLines(this.root, this.from.rev, file, this.on); } catch (e) { lines = [`Cannot preview this diff: ${e}`]; }
       if (key === this.key && this.open === path) { this.setLines(lines); cx.notify(); }
     });
     else this.setLines([]);

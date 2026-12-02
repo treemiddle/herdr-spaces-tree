@@ -50,6 +50,9 @@ function parseStatus(out) {
 }
 // Written by hooks/tree-hook.py (Claude Code, Codex, Antigravity hooks), one file per terminal.
 const BRIDGE_DIR = () => `${home()}/.local/state/spaces-tree`;
+const REMOTE_MS = 5000; // another machine's hook files are read at most this often
+// Prints each named terminal's hook file on the machine it runs on, behind a marker line.
+const REMOTE_READ = 'cd "$HOME/.local/state/spaces-tree" 2>/dev/null || exit 0; for id; do [ -f "$id.json" ] && { printf "\\n@@spaces-tree@@ %s\\n" "$id"; cat "$id.json"; }; done; exit 0';
 const SHOW_DONE_MS = 10 * 60 * 1000; // finished subagents stay listed this long
 const base2 = (path) => path.replace(/\/+$/, "").split("/").pop();
 const real = (path) => (path ?? "").replace(/^\/private(?=\/)/, "").replace(/\/+$/, "");
@@ -157,6 +160,7 @@ export default class Spaces extends View {
     try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
     try { this.open = new Set(JSON.parse(localStorage.getItem(OPEN_KEY) ?? "[]")); } catch { this.open = new Set(); }
     this.bridge = {}; // terminal -> { subagents, worktrees } from the agent hooks
+    this.remoteBridge = {}; // machine -> { files: {terminal: hook file}, at, busy }
     this.terms = [];
     try { this.auto = localStorage.getItem(AUTO_KEY) === "1"; } catch { this.auto = false; }
     this.since = {}; // terminal -> { s, at }: its status and since when
@@ -186,9 +190,11 @@ export default class Spaces extends View {
     cx.timer.every(250, (cx) => this.checkNew(cx));
   }
 
-  // The hook files of the terminals shown here (this computer's only).
+  // The hook files of the terminals shown here. Another machine's are read in one exec there,
+  // at most every REMOTE_MS; while it is away its rows keep what it last showed.
   async loadBridge() {
-    const ids = [...new Set(panes().map((p) => p.terminal).filter((id) => id && !id.includes("/")))];
+    const all = [...new Set(panes().map((p) => p.terminal).filter(Boolean))];
+    const ids = all.filter((id) => !id.includes("/"));
     const next = {};
     await Promise.all(ids.map(async (id) => {
       try {
@@ -196,6 +202,15 @@ export default class Spaces extends View {
         if (text) next[id] = JSON.parse(text);
       } catch {}
     }));
+    const byMachine = {};
+    for (const a of all.filter((id) => id.includes("/"))) {
+      const cut = a.lastIndexOf("/");
+      (byMachine[a.slice(0, cut)] ??= []).push(a.slice(cut + 1));
+    }
+    await Promise.all(Object.entries(byMachine).map(([m, mids]) => this.loadRemoteBridge(m, mids)));
+    for (const [m, got] of Object.entries(this.remoteBridge)) {
+      for (const id of byMachine[m] ?? []) if (got.files[id]) next[`${m}/${id}`] = got.files[id];
+    }
     this.bridge = next;
     // Hidden subagents and worktrees the hooks have since forgotten need not be remembered either.
     const known = new Set(Object.entries(next).flatMap(([id, br]) => [
@@ -209,10 +224,31 @@ export default class Spaces extends View {
     }
   }
 
+  async loadRemoteBridge(machine, ids) {
+    const was = this.remoteBridge[machine];
+    if (was && (was.busy || Date.now() - was.at < REMOTE_MS)) return;
+    const got = this.remoteBridge[machine] = { files: was?.files ?? {}, at: was?.at ?? 0, busy: true };
+    try {
+      const r = await exec("sh", ["-c", REMOTE_READ, "sh", ...ids], { on: machine, timeout: 4000 });
+      if (r.code === 0) {
+        const files = {};
+        for (const part of r.stdout.split("\n@@spaces-tree@@ ").slice(1)) {
+          const cut = part.indexOf("\n");
+          try { files[part.slice(0, cut)] = JSON.parse(part.slice(cut + 1)); } catch {}
+        }
+        got.files = files;
+      }
+    } catch {}
+    got.at = Date.now();
+    got.busy = false;
+  }
+
   // Worktree folders on this computer: those agents' hooks reported and worktree spaces.
   worktreeFolders() {
     const out = new Set();
-    for (const br of Object.values(this.bridge)) for (const top of Object.keys(br?.worktrees ?? {})) out.add(top);
+    for (const [id, br] of Object.entries(this.bridge)) {
+      if (!id.includes("/")) for (const top of Object.keys(br?.worktrees ?? {})) out.add(top);
+    }
     for (const [k, g] of Object.entries(this.git)) {
       const [on, folder] = JSON.parse(k);
       if (g?.linked && !on && folder) out.add(folder);
@@ -881,6 +917,7 @@ export default class Spaces extends View {
       }));
     }
     const br = this.bridge[p.terminal];
+    const on = p.terminal?.includes("/") ? p.terminal.slice(0, p.terminal.lastIndexOf("/")) : null;
     const now = Date.now();
     const subs = Object.entries(br?.subagents ?? {})
       .filter(([sid, s]) => s.status === "running" || (now - (s.end ?? 0) * 1000 < SHOW_DONE_MS && !this.hidden.has(`${p.terminal}:${sid}`)))
@@ -899,16 +936,16 @@ export default class Spaces extends View {
         tip: `${br.agent ?? "agent"} subagent · ${running ? "running" : "done"}${s.files?.length ? " · click: the files it changed" : ""}`,
         onClick: (cx) => {
           run("pane.focus", { pane: p.pane });
-          if (s.files?.length) this.showChanges({ kind: "subagent", title: s.name || "subagent", files: s.files }, cx);
+          if (s.files?.length) this.showChanges({ kind: "subagent", title: s.name || "subagent", files: s.files, on }, cx);
         },
-        changes: s.files?.length ? { kind: "subagent", title: s.name || "subagent", files: s.files } : null,
+        changes: s.files?.length ? { kind: "subagent", title: s.name || "subagent", files: s.files, on } : null,
         buttons: running ? [] : [this.kidButton(t, `space-hsub-x-${p.terminal}-${sid}`, "x", "Hide", (cx) => this.hideSub(`${p.terminal}:${sid}`, cx))],
       }));
     }
     for (const [top, wt] of Object.entries(br?.worktrees ?? {})) {
       const hideKey = `${p.terminal}:wt:${top}:${wt.since}`;
       if (this.hidden.has(hideKey)) continue;
-      const space = spaces().find((s) => real(s.folder) === real(top));
+      const space = spaces().find((s) => (s.machine ?? null) === on && real(s.folder) === real(top));
       const merged = this.isMerged(top);
       out.push(this.subRow(t, {
         id: `space-wt-${p.terminal}-${top}`,
@@ -921,11 +958,11 @@ export default class Spaces extends View {
         tip: `Worktree · ${top}${merged ? " · its pull request is merged" : ""}${space ? " · click: its space and its changes" : " · click: its changes"}`,
         onClick: (cx) => {
           space ? run("space.select", { id: space.id }) : run("pane.focus", { pane: p.pane });
-          this.showChanges({ kind: "worktree", title: base2(top), folder: top }, cx);
+          this.showChanges({ kind: "worktree", title: base2(top), folder: top, on }, cx);
         },
-        changes: { kind: "worktree", title: base2(top), folder: top },
+        changes: { kind: "worktree", title: base2(top), folder: top, on },
         buttons: [
-          ...(space ? [] : [this.kidButton(t, `space-wt-open-${p.terminal}-${top}`, "folder-plus", "Open as a space", () => run("space.new", { folder: top }))]),
+          ...(space ? [] : [this.kidButton(t, `space-wt-open-${p.terminal}-${top}`, "folder-plus", "Open as a space", () => run("space.new", on ? { folder: top, machine: on } : { folder: top }))]),
           this.kidButton(t, `space-wt-x-${p.terminal}-${top}`, "x", "Hide (the folder stays)", (cx) => this.hideSub(hideKey, cx)),
         ],
       }));

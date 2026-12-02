@@ -102,9 +102,9 @@ The hook takes about 0.1 s, never blocks the agent, and exits 0 on any error.
 
 ## What it runs
 
-- `spaces-tree`: everything the shipped `spaces` mod runs (read-only `git rev-parse`, `git symbolic-ref`, `git rev-list` in your spaces' folders, `watchFolder` on those repos, `hc machine ls --json`; Connect on a rebuilt machine runs `hc machine rm` and `hc machine add`). It adds read-only `git status --porcelain=2 --branch` in the worktrees it shows, at most every 20 s each, `gh pr view --json number,url,state,title` there at most every 3 minutes each (when `gh` is installed), `open <url>` when you click a pull request, `mkdir -p ~/.local/state/spaces-tree`, and reads the files there. Every minute it reads your agents' hook settings (the files `install.sh` edits, and `~/.codex/config.toml`) to see whether the hook is in them.
+- `spaces-tree`: everything the shipped `spaces` mod runs (read-only `git rev-parse`, `git symbolic-ref`, `git rev-list` in your spaces' folders, `watchFolder` on those repos, `hc machine ls --json`; Connect on a rebuilt machine runs `hc machine rm` and `hc machine add`). It adds read-only `git status --porcelain=2 --branch` in the worktrees it shows, at most every 20 s each, `gh pr view --json number,url,state,title` there at most every 3 minutes each (when `gh` is installed), `open <url>` when you click a pull request, `mkdir -p ~/.local/state/spaces-tree`, and reads the files there; for terminals on another machine, one `sh` there at most every 5 s prints the same folder's files for those terminals. Every minute it reads your agents' hook settings (the files `install.sh` edits, and `~/.codex/config.toml`) to see whether the hook is in them.
 - `tree-hook.py` (run by your agents' hooks): reads the hook's input, runs read-only `git rev-parse`, `git worktree list`, `git branch --show-current` in folders the agent used, and writes `~/.local/state/spaces-tree/<terminal>.json`. When a Codex session starts it also runs `hc ls`, `hc get` and `ps`.
-- `tree-changes`: for the row you click or hover, read-only `git rev-parse`, `git symbolic-ref`, `git merge-base`, `git rev-list --count`, `git diff --name-status`/`--numstat`, `git ls-files --others` and `git diff -- <file>` in that folder, and every 4 s while it's shown and the window is in use.
+- `tree-changes`: for the row you click or hover, read-only `git rev-parse`, `git symbolic-ref`, `git merge-base`, `git rev-list --count`, `git diff --name-status`/`--numstat`, `git ls-files --others` and `git diff -- <file>` in that folder (on the machine whose agent the row belongs to), and every 4 s while it's shown and the window is in use.
 - `tree-jump`: nothing; it only reads Herdr's live data.
 - `install.sh` / `uninstall.sh`: edit `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.gemini/config/hooks.json` and Herdr's `keys.json`, touching only their own entries, after a backup.
 
@@ -112,7 +112,7 @@ Only `gh pr view` reaches the network (GitHub, as your `gh` login); nothing else
 
 ## Limits
 
-- Subagents and worktrees are tracked for terminals on this computer. Terminals on other machines (`hc machine`) show in the tree without them.
+- Agents on other machines (`hc machine`) show their subagents and worktrees when the hook is installed there too (run `install.sh` on that machine). Their worktree rows leave out `●N`, ahead/behind and the pull request.
 - Two interactive Codex sessions started within the same few seconds can be paired with each other's terminal.
 - A moved terminal opens in a new tab; its tab name doesn't come along.
 - How long an agent has been blocked or done counts from when the sidebar saw it change, so it starts over when Herdr restarts. Working time comes from Herdr.

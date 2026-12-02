@@ -51,7 +51,8 @@ Herdr's `main` layout, with the sidebar's two lists (Spaces, Agents) replaced by
 - `pane.rename`/`space.rename` without a name make Herdr ask for it; don't build your own prompt.
 - Antigravity runs each subagent as a conversation of its own, and the parent's turn ends (`Stop`) before it does: bind the first new `conversationId` seen within a minute of `invoke_subagent` (before or after it) to that row, end the row at that conversation's `Stop`, and let the parent's `Stop` end only rows with no conversation.
 - A listing in one exec beats several: each exec costs more than the git it runs. The repo's origin/HEAD may be master while work forks from develop: take the nearest fork point, or a worktree lists thousands of files and the panel stalls.
-- The mod reads hook state for terminals on this computer only (addresses without `/`).
+- Another machine's terminals (`<machine>/<id>`): their hook files are read there in one `exec(..., {on: machine})` per machine, at most every 5 s, and kept while the machine is away. Their rows' panel runs git there too (`on` in the shared view). Worktree `●N`/`#N` badges stay this computer's only.
+- Antigravity's `manage_subagents` only checks on running subagents: only `invoke_subagent` starts a row.
 - Interactive Codex runs hooks from a shared `codex app-server` daemon, so `HC_TERMINAL_ID` there is the terminal that started the daemon. On `SessionStart` the hook pairs the session with the local Codex terminal whose foreground process started last (`hc ls --json`, `hc get --json` → `foreground.pid`, `ps -o etime=`) and keeps the pair in `codex-sessions.json` (last 200).
 - The Herdr app started from the Dock may lack Homebrew in `PATH`: look for `gh` in its usual places.
 - An agent's working folder doesn't follow `cd`, so worktrees are found from `git worktree add` in tool input (a linked worktree whose `.git` file is < 3 minutes old) and from a hook's `cwd` inside a linked worktree.
@@ -65,6 +66,7 @@ Herdr's `main` layout, with the sidebar's two lists (Spaces, Agents) replaced by
 - A worktree whose branch has a merged pull request shows a purple `#N` and a dim row; clicking `#N` opens it.
 - With an agent whose hooks are missing, the missing-hooks row names it; ✕ hides it.
 - A done subagent row's ✕ removes it at once.
+- An agent on another machine shows its subagents, and a subagent row's click lists the files it changed there.
 - An agent waiting on a permission prompt appears under "Needs you" and gives its space a red badge; answering it removes both.
 - Dragging a shell row onto another space moves it to a new tab there, still running.
 - ⌘J lists agents, terminals and spaces; clicking one goes there.

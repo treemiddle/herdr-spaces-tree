@@ -305,8 +305,9 @@ def update(state, agent, event, data):
     elif agent == "codex" and event == "PostToolUse" and tool.endswith("spawn_agent") and isinstance(tin, dict):
         # Codex reports spawn_agent before SubagentStart: keep its task name for that start.
         pending.append({"desc": tin.get("task_name") or "subagent", "type": "", "t": now})
-    elif agent != "claude" and re.search(r"sub_?agent", tool, re.I):
+    elif agent != "claude" and re.search(r"sub_?agent", tool, re.I) and (agent != "agy" or tool == "invoke_subagent"):
         # Tool-shaped subagents: start on Pre, end on Post. Antigravity's invoke_subagent
+        # (not manage_subagents, which only checks on the ones running)
         # hands the task off and reports Post at once: it runs until the turn's Stop.
         key = str(data.get("tool_use_id") or data.get("call_id") or (call or {}).get("id") or tool)
         desc = (tin.get("description") or tin.get("task") or tin.get("prompt")
