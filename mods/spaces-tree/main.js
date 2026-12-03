@@ -306,12 +306,25 @@ export default class Spaces extends View {
       this.prBusy.add(f);
       try {
         const r = await exec(gh, ["pr", "view", "--json", "number,url,state,title"], { cwd: f, timeout: 10000 });
-        this.wtPr[f] = r.code === 0 ? { ...JSON.parse(r.stdout), at: Date.now() } : { at: Date.now() };
+        const pr = r.code === 0 ? JSON.parse(r.stdout) : await this.prOfHead(gh, f);
+        this.wtPr[f] = { ...pr, at: Date.now() };
       } catch {
         this.wtPr[f] = { at: Date.now() };
       }
       this.prBusy.delete(f);
     }
+  }
+
+  // A worktree with no branch (made with --detach, pushed as HEAD:refs/heads/...): the pull
+  // request whose head is its commit.
+  async prOfHead(gh, folder) {
+    const head = await exec("git", ["rev-parse", "HEAD"], { cwd: folder, timeout: 4000 });
+    const sha = head.code === 0 ? head.stdout.trim() : "";
+    if (!sha) return {};
+    const r = await exec(gh, ["pr", "list", "--search", sha, "--state", "all", "--json", "number,url,state,title,headRefOid"], { cwd: folder, timeout: 10000 });
+    if (r.code !== 0) return {};
+    const { headRefOid, ...pr } = JSON.parse(r.stdout).find((p) => p.headRefOid === sha) ?? {};
+    return pr;
   }
 
   prOf(folder) {
