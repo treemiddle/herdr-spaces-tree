@@ -74,10 +74,10 @@ hooks = true
 ## Update
 
 ```sh
-git clone --depth 1 https://github.com/treemiddle/herdr-spaces-tree && herdr-spaces-tree/install.sh
+git -C herdr-spaces-tree pull && herdr-spaces-tree/install.sh
 ```
 
-The same command. Your previous copies of the mods are moved to `~/.config/herdr-app/backups/`.
+Your previous copies of the mods are moved to `~/.config/herdr-app/backups/`.
 
 ## Uninstall
 
