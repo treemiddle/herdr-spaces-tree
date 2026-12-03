@@ -40,13 +40,14 @@ function duration(ms) {
 
 // `git status --porcelain=2 --branch` -> { dirty, ahead, behind }
 function parseStatus(out) {
-  let dirty = 0, ahead = 0, behind = 0;
+  let dirty = 0, ahead = 0, behind = 0, detached = false;
   for (const line of out.split("\n")) {
     const ab = /^# branch\.ab \+(\d+) -(\d+)/.exec(line);
     if (ab) { ahead = Number(ab[1]); behind = Number(ab[2]); }
+    else if (line === "# branch.head (detached)") detached = true;
     else if (line && !line.startsWith("#")) dirty++;
   }
-  return { dirty, ahead, behind };
+  return { dirty, ahead, behind, detached };
 }
 // Written by hooks/tree-hook.py (Claude Code, Codex, Antigravity hooks), one file per terminal.
 const BRIDGE_DIR = () => `${home()}/.local/state/spaces-tree`;
@@ -306,7 +307,8 @@ export default class Spaces extends View {
       this.prBusy.add(f);
       try {
         const r = await exec(gh, ["pr", "view", "--json", "number,url,state,title"], { cwd: f, timeout: 10000 });
-        const pr = r.code === 0 ? JSON.parse(r.stdout) : await this.prOfHead(gh, f);
+        // Only a worktree with no branch (git status ran just before) is looked up by its commit.
+        const pr = r.code === 0 ? JSON.parse(r.stdout) : this.wtGit[f]?.detached ? await this.prOfHead(gh, f) : {};
         this.wtPr[f] = { ...pr, at: Date.now() };
       } catch {
         this.wtPr[f] = { at: Date.now() };
