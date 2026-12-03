@@ -33,6 +33,7 @@ To have one agent ask another by the name you gave its pane ("ask review1 to che
 | **Subagents and worktrees, live**<br>![Subagents and worktrees](docs/media/03-subagents-worktrees.gif) | **Needs you**<br>![Needs you](docs/media/04-needs-you.gif) |
 | **New agent in a space**<br>![New agent in a space](docs/media/05-new-here.gif) | **Auto-unfold**<br>![Auto-unfold](docs/media/06-auto-unfold.gif) |
 | **Drag to another space**<br>![Drag to move](docs/media/07-drag-move.gif) | **Jump**<br>![Jump](docs/media/08-jump.gif) |
+| **What a row changed**: click a subagent, then a worktree<br>![Changes panel](docs/media/09-changes-panel.gif) | |
 
 Full-size recordings: [`docs/media/video`](docs/media/video).
 
