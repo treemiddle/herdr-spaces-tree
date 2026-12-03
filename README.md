@@ -39,7 +39,7 @@ Full-size recordings: [`docs/media/video`](docs/media/video).
 
 ## Install
 
-Requires Herdr App 0.1.18 or newer and `python3`.
+Requires Herdr App 0.1.18 or newer and `python3`. Tested on macOS. On Linux, clicking a pull request needs `xdg-open`. Windows isn't supported (the hook locks its files with `fcntl`).
 
 ```sh
 git clone --depth 1 https://github.com/treemiddle/herdr-spaces-tree && herdr-spaces-tree/install.sh
@@ -103,7 +103,7 @@ The hook takes about 0.1 s, never blocks the agent, and exits 0 on any error.
 
 ## What it runs
 
-- `spaces-tree`: everything the shipped `spaces` mod runs (read-only `git rev-parse`, `git symbolic-ref`, `git rev-list` in your spaces' folders, `watchFolder` on those repos, `hc machine ls --json`; Connect on a rebuilt machine runs `hc machine rm` and `hc machine add`). It adds read-only `git status --porcelain=2 --branch` in the worktrees it shows, at most every 20 s each, `gh pr view --json number,url,state,title` there at most every 3 minutes each (when `gh` is installed; for a worktree with no branch, `git rev-parse HEAD` and `gh pr list --search <its commit>` instead when `gh pr view` finds none), `open <url>` when you click a pull request, `mkdir -p ~/.local/state/spaces-tree`, and reads the files there; for terminals on another machine, one `sh` there at most every 5 s prints the same folder's files for those terminals. Every minute it reads your agents' hook settings (the files `install.sh` edits, and `~/.codex/config.toml`) to see whether the hook is in them.
+- `spaces-tree`: everything the shipped `spaces` mod runs (read-only `git rev-parse`, `git symbolic-ref`, `git rev-list` in your spaces' folders, `watchFolder` on those repos, `hc machine ls --json`; Connect on a rebuilt machine runs `hc machine rm` and `hc machine add`). It adds read-only `git status --porcelain=2 --branch` in the worktrees it shows, at most every 20 s each, `gh pr view --json number,url,state,title` there at most every 3 minutes each (when `gh` is installed; for a worktree with no branch, `git rev-parse HEAD` and `gh pr list --search <its commit>` instead when `gh pr view` finds none), `uname` once and then `open <url>` (`xdg-open <url>` off macOS) when you click a pull request, `mkdir -p ~/.local/state/spaces-tree`, and reads the files there; for terminals on another machine, one `sh` there at most every 5 s prints the same folder's files for those terminals. Every minute it reads your agents' hook settings (the files `install.sh` edits, and `~/.codex/config.toml`) to see whether the hook is in them.
 - `tree-hook.py` (run by your agents' hooks): reads the hook's input, runs read-only `git rev-parse`, `git worktree list`, `git branch --show-current` in folders the agent used, and writes `~/.local/state/spaces-tree/<terminal>.json`. When a Codex session starts it also runs `hc ls`, `hc get` and `ps`.
 - `tree-changes`: for the row you click or hover, read-only `git rev-parse`, `git symbolic-ref`, `git merge-base`, `git rev-list --count`, `git diff --name-status`/`--numstat`, `git ls-files --others` and `git diff -- <file>` in that folder (on the machine whose agent the row belongs to), and every 4 s while it's shown and the window is in use.
 - `tree-jump`: nothing; it only reads Herdr's live data.

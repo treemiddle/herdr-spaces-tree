@@ -21,6 +21,11 @@ const GH_PATHS = ["gh", "/opt/homebrew/bin/gh", "/usr/local/bin/gh"]; // the Doc
 // Where each agent's hooks live, relative to home, and how a live agent's program names it.
 const HOOK_FILES = { claude: ".claude/settings.json", codex: ".codex/hooks.json", agy: ".gemini/config/hooks.json" };
 const AGENT_NAMES = { claude: "Claude Code", codex: "Codex", agy: "Antigravity" };
+let opener; // "open" on macOS, else "xdg-open"
+async function openUrl(url) {
+  opener ??= (await exec("uname", []).catch(() => null))?.stdout?.trim() === "Darwin" ? "open" : "xdg-open";
+  exec(opener, [url]).catch(() => {});
+}
 function agentKind(program) {
   const k = `${program?.key ?? ""} ${program?.name ?? ""}`.toLowerCase();
   if (k.includes("claude")) return "claude";
@@ -349,7 +354,7 @@ export default class Spaces extends View {
       .hover((s) => s.bg(t.hover))
       .cursor_pointer()
       .tooltip(`#${pr.number} ${pr.title ?? ""} · ${String(pr.state ?? "").toLowerCase()} · click: open in browser`)
-      .on_click((_e, cx) => { cx.stop_propagation(); exec("open", [pr.url]).catch(() => {}); })
+      .on_click((_e, cx) => { cx.stop_propagation(); openUrl(pr.url); })
       .child(`#${pr.number}`)];
   }
 
