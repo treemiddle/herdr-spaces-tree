@@ -5,7 +5,9 @@
     python3 agent_hooks.py uninstall <path/to/tree-hook.py>
 
 Only entries that run tree-hook.py are touched; every other hook stays as it was.
-Each config file is backed up next to itself (*.bak-spaces-tree-<time>) before a change.
+Each config file is backed up next to itself (*.bak-spaces-tree-<time>) before a change;
+a file whose content wouldn't change is left untouched.
+A hooks file this script created is moved aside on uninstall once nothing is left in it.
 An agent whose config folder doesn't exist is skipped.
 """
 import json
@@ -18,6 +20,7 @@ HOME = os.path.expanduser("~")
 CLAUDE = os.path.join(HOME, ".claude", "settings.json")
 CODEX = os.path.join(HOME, ".codex", "hooks.json")
 AGY = os.path.join(HOME, ".gemini", "config", "hooks.json")
+CREATED = os.path.join(HOME, ".local", "state", "spaces-tree", "created-hook-files.json")
 STAMP = time.strftime("%Y%m%d-%H%M%S")
 
 
@@ -30,14 +33,29 @@ def load(path):
 
 
 def save(path, data):
+    if load(path) == data:
+        return
+    if not data and path in load(CREATED).get("files", []):
+        os.replace(path, f"{path}.bak-spaces-tree-{STAMP}")
+        return
     if os.path.exists(path):
         shutil.copy2(path, f"{path}.bak-spaces-tree-{STAMP}")
+    else:
+        record_created(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
         f.write("\n")
     os.replace(tmp, path)
+
+
+def record_created(path):
+    files = load(CREATED).get("files", [])
+    if path not in files:
+        os.makedirs(os.path.dirname(CREATED), exist_ok=True)
+        with open(CREATED, "w", encoding="utf-8") as f:
+            json.dump({"files": files + [path]}, f, indent=2)
 
 
 def mine(entry, hook):
@@ -85,6 +103,8 @@ def codex(hook, on):
     h = d.setdefault("hooks", {})
     for event in ("SessionStart", "SubagentStart", "SubagentStop", "PostToolUse", "Stop"):
         set_entries(h, event, [{"hooks": [cmd(hook, "codex")]}] if on else [], hook)
+    if not h:
+        d.pop("hooks")
     save(CODEX, d)
     note = ""
     try:

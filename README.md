@@ -45,7 +45,7 @@ Requires Herdr App 0.1.18 or newer and `python3`. Tested on macOS. On Linux, cli
 git clone --depth 1 https://github.com/treemiddle/herdr-spaces-tree && herdr-spaces-tree/install.sh
 ```
 
-It copies `mods/spaces-tree`, `mods/tree-jump`, `mods/tree-changes` and `layouts/main-tree.json` into `~/.config/herdr-app/` (or `$HERDR_APP_HOME`) and checks each mod with `herdr-app check`, adds the subagent/worktree hook to the agents you have, binds `cmd-j` unless you already use it, and switches to the layout. Every file it changes is backed up first (`*.bak-spaces-tree-<time>`). `--no-hooks` and `--no-keys` skip those parts.
+It copies `mods/spaces-tree`, `mods/tree-jump`, `mods/tree-changes` and `layouts/main-tree.json` into `~/.config/herdr-app/` (or `$HERDR_APP_HOME`) and checks each mod with `herdr-app check`, adds the subagent/worktree hook to the agents you have, binds `cmd-j` unless you already use it, and switches to the layout. Every config file it changes is backed up next to itself first (`*.bak-spaces-tree-<time>`), and mods already there are moved to `~/.config/herdr-app/backups/spaces-tree-<time>/`. `--no-hooks` and `--no-keys` skip those parts.
 
 Or ask your Herdr agent to add `herdr.dev/layouts/treemiddle/herdr-spaces-tree`. That gives you the tree, Needs you and Jump; subagents and worktrees need the hooks, so run `install.sh` for those.
 
@@ -77,7 +77,7 @@ hooks = true
 git -C herdr-spaces-tree pull && herdr-spaces-tree/install.sh
 ```
 
-Your previous copies of the mods are moved to `~/.config/herdr-app/backups/`.
+Your previous copies of the mods are moved to `~/.config/herdr-app/backups/spaces-tree-<time>/`.
 
 ## Uninstall
 
@@ -85,7 +85,7 @@ Your previous copies of the mods are moved to `~/.config/herdr-app/backups/`.
 herdr-spaces-tree/uninstall.sh
 ```
 
-Switches back to `main` and removes the mods, the layout, the hooks and the `cmd-j` binding. Only what the installer added is removed.
+Switches back to `main` and removes the mods, the layout, the hooks and the `cmd-j` binding. Only what the installer added is removed. A hooks file the installer created is moved aside once nothing is left in it. Backups stay: `*.bak-spaces-tree-<time>` next to each config file and old mods in `~/.config/herdr-app/backups/`.
 
 ## How subagents and worktrees are found
 

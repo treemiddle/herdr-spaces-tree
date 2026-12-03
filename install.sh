@@ -28,14 +28,20 @@ echo "- mods"
 mkdir -p "$APP/mods" "$APP/layouts"
 BACKUP="$APP/backups/spaces-tree-$STAMP" # outside mods/, so Herdr doesn't load old copies
 for m in spaces-tree tree-jump tree-changes; do
-  if [ -d "$APP/mods/$m" ]; then mkdir -p "$BACKUP"; mv "$APP/mods/$m" "$BACKUP/$m"; echo "  kept your old $m in $BACKUP"; fi
-  cp -R "$HERE/mods/$m" "$APP/mods/$m"
+  if [ -d "$APP/mods/$m" ] && diff -rq "$HERE/mods/$m" "$APP/mods/$m" >/dev/null 2>&1; then
+    echo "  $m unchanged"
+  else
+    if [ -d "$APP/mods/$m" ]; then mkdir -p "$BACKUP"; mv "$APP/mods/$m" "$BACKUP/$m"; echo "  kept your old $m in $BACKUP"; fi
+    cp -R "$HERE/mods/$m" "$APP/mods/$m"
+  fi
   herdr-app check "$APP/mods/$m" 2>/dev/null | grep -q "check passed" && echo "  $m ok" || echo "  $m: herdr-app check failed, see: herdr-app check $APP/mods/$m"
 done
 
 echo "- layout main-tree"
-[ -f "$APP/layouts/main-tree.json" ] && cp "$APP/layouts/main-tree.json" "$APP/layouts/main-tree.json.bak-$STAMP"
-cp "$HERE/layouts/main-tree.json" "$APP/layouts/main-tree.json"
+if ! cmp -s "$HERE/layouts/main-tree.json" "$APP/layouts/main-tree.json"; then
+  [ -f "$APP/layouts/main-tree.json" ] && cp "$APP/layouts/main-tree.json" "$APP/layouts/main-tree.json.bak-spaces-tree-$STAMP"
+  cp "$HERE/layouts/main-tree.json" "$APP/layouts/main-tree.json"
+fi
 
 if [ "$HOOKS" = 1 ]; then
   echo "- agent hooks (subagents and worktrees under each agent)"
@@ -51,7 +57,9 @@ import json, os, shutil, sys, time
 p = sys.argv[1]
 d = json.load(open(p)) if os.path.exists(p) else {}
 g = d.setdefault("global", {})
-if g.get("cmd-j") not in (None, "mod.open:tree-jump"):
+if g.get("cmd-j") == "mod.open:tree-jump":
+    print("  cmd-j already bound")
+elif g.get("cmd-j") is not None:
     print(f"  cmd-j is already bound to {g['cmd-j']}; left it. Bind mod.open:tree-jump yourself in keys.json.")
 else:
     if os.path.exists(p):

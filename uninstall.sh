@@ -19,4 +19,4 @@ if os.path.exists(p):
         print("  removed cmd-j")
 PY
 rm -rf "$APP/mods/spaces-tree" "$APP/mods/tree-jump" "$APP/mods/tree-changes" "$APP/layouts/main-tree.json" "$HOME/.local/state/spaces-tree"
-echo "Removed. Backups (*.bak-spaces-tree-*) were kept next to each config file."
+echo "Removed. Backups were kept: *.bak-spaces-tree-<time> next to each config file, and old mods in $APP/backups/."
