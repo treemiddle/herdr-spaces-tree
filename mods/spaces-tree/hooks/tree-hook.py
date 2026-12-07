@@ -104,6 +104,16 @@ def text_of(value):
         return str(value)
 
 
+def decoded(value):
+    # Antigravity passes some tool arguments JSON-encoded ("\"kill\"", "[\"id\"]").
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except Exception:
+            return value
+    return value
+
+
 def hc_json(*args):
     exe = shutil.which("hc") or os.path.expanduser("~/.local/bin/hc")
     if not os.path.isfile(exe):
@@ -325,6 +335,14 @@ def update(state, agent, event, data):
         elif event == "PostToolUse":
             entry = subs.setdefault(key, {"name": str(desc or tool)[:80], "type": tool, "start": now})
             entry.update(status="done", end=now)
+    elif agent == "agy" and event == "PostToolUse" and tool == "manage_subagents" and isinstance(tin, dict):
+        # A killed subagent's conversation never reports its Stop: end its row here.
+        if decoded(tin.get("Action")) == "kill":
+            ids = decoded(tin.get("ConversationIds"))
+            ids = {str(i) for i in ids} if isinstance(ids, list) else {str(ids)}
+            for s in subs.values():
+                if s.get("conv") in ids and s.get("status") == "running":
+                    s.update(status="done", end=now)
     # Files a subagent changed. Claude and Codex tag a subagent's own tool calls with its
     # agent_id; Antigravity's come from the subagent's conversation.
     if event == "PostToolUse" and isinstance(tin, dict):

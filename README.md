@@ -95,7 +95,7 @@ Herdr sees each terminal, not what happens inside an agent: subagents run in the
 | --- | --- | --- | --- |
 | Claude Code | `PreToolUse` (Agent/Task) starts the row, `SubagentStart`/`SubagentStop` follow it, and `PostToolUse` ends one that never reports them (web-fetch). Claude's internal helpers (recaps, summaries) are left out | `Edit`, `Write`, `MultiEdit`, `NotebookEdit` carrying the subagent's `agent_id` | `git worktree add` in a Bash call, `EnterWorktree`, or a working folder inside a linked worktree |
 | Codex | `SubagentStart`, `SubagentStop`, named after `spawn_agent`'s task; a finished turn ends any left running | `apply_patch` carrying the subagent's `agent_id` (its `*** Update/Add/Delete File:` lines) | the same, from `PostToolUse` |
-| Antigravity | `invoke_subagent` (`PostToolUse`); the subagent runs as a conversation of its own, which ends it with its `Stop` | `edit_file`, `write_file` and the like in that conversation | the same, from `PostToolUse` |
+| Antigravity | `invoke_subagent` (`PostToolUse`); the subagent runs as a conversation of its own, which ends it with its `Stop`, or when the agent kills it (`manage_subagents`) | `edit_file`, `write_file` and the like in that conversation | the same, from `PostToolUse` |
 
 Interactive Codex runs its hooks from a shared `codex app-server` daemon, whose `HC_TERMINAL_ID` is the terminal that started the daemon. So when a Codex session starts, the hook pairs it with the Codex terminal that started last (`hc ls`, `hc get`, `ps`) and keeps the pair in `codex-sessions.json`.
 
