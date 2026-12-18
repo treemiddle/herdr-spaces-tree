@@ -44,7 +44,7 @@ Full-size recordings: [`docs/media/video`](docs/media/video).
 - **Party** (`mascot-party`, top of the sidebar): the agents of the space you're in, each played by a mascot. The selected session is a card: its mascot acts out what the agent is doing (thinking, reading, writing, running a command…) on a scene backdrop, next to its name, status, program and current step. The others are one-line rows, working and blocked ones first; past five the list scrolls. A tab named after a mascot (`ZENA`, `제나`, or its color, `pink`) gets that mascot. Narrower than 160 px, it's a rail of faces.
 - **Tabs** (`mascot-tabs`): Herdr's tab strip, each agent tab showing its mascot's face.
 - **Spaces** (`mascot-spaces`): `spaces-tree` with a leader mascot for each space (crowned, framed in its color; its agents take the other four, each once before any repeats), mascot faces on agent rows, a SPACES · DESTINATIONS header, and tree lines (`├ └ │`) from each space to its sessions and from a session to its subagents and worktrees. It shares `spaces-tree`'s settings (folds, auto-unfold) and still opens `tree-changes`.
-- **Colors** (theme `mascot-tour`): navy, lavender, pink and gold from the map, which sits behind the window. Terminals are 58% opaque (`terminal_opacity`), so the map shows through.
+- **Colors** (theme `mascot-tour`): navy, lavender, pink and gold from the map, which sits behind the window. Terminals are 45% opaque (`terminal_opacity`), so the map shows through while text stays readable.
 - **Battle stage** (not in the layout): a block `{ "mod": "mascot-party", "props": { "stage": true } }` shows the party fighting a monster while agents work, with a battle log; add `"bare": true, "width": 240` for the strip alone. The engine is Frieren Pixel's.
 - **Jira** (`jira` panel, and a ticket button in the spaces tree): reads `~/.config/herdr-app/jira.json`, which stays on your machine:
 
@@ -54,6 +54,18 @@ Full-size recordings: [`docs/media/video`](docs/media/video).
 
   `keys` are project keys: a session named `ABC-123 …` gets a ticket button left of ✎. For another rule, give `"pattern"`, a regular expression whose first group is the key. The panel takes your email and API token from the Keychain item `herdr-jira` and shows how to add it. Without the file there's no button, and the panel says what to write.
 - **Files** (`files-tree`): Herdr's Files panel plus a right-click menu (copy a path, rename, new file or folder, move to Trash, show in Finder, open in an editor, hand the path to an agent), drag to move and a file filter.
+
+### See the mascots
+
+Recorded in a demo window with three sample projects.
+
+| | |
+| --- | --- |
+| **The look**: the tour map behind the window, the party, crowned spaces, mascot tabs<br>![The look](docs/media/mascot/01-overview.gif) | **A leader and its crew**: a new space gets a crowned leader; agents added one by one take the other four, then repeat<br>![Leader and crew](docs/media/mascot/02-leader-and-crew.gif) |
+| **At work**: the mascot acts out what its agent does, editing, running a command, done<br>![At work](docs/media/mascot/03-mascot-at-work.gif) | **Needs you**: an agent waiting for an answer shows under Needs you and calls for help on its card<br>![Needs you](docs/media/mascot/04-mascot-needs-you.gif) |
+| **Tabs**: each agent tab wears its mascot; a tab named `ZENA` gets ZENA<br>![Tabs](docs/media/mascot/05-mascot-tabs.gif) | |
+
+Full-size recordings: [`docs/media/video/mascot`](docs/media/video/mascot).
 
 ## Install
 
