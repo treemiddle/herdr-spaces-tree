@@ -93,10 +93,14 @@ const SHOW_DONE_MS = 10 * 60 * 1000; // finished subagents stay listed this long
 const base2 = (path) => path.replace(/\/+$/, "").split("/").pop();
 const real = (path) => (path ?? "").replace(/^\/private(?=\/)/, "").replace(/\/+$/, "");
 
+const FACE_CHIP = "#7d72b8"; // a mid-tone behind the faces, so the white and the black mascot both stand out
 // An agent's mascot face (mods/mascot-party), else its program's icon.
 function mascotIcon(terminal, p, size, color) {
   const id = p?.agent && terminal ? (shared("mascot.party") ?? {})[terminal] : null;
-  if (typeof id === "string" && /^[a-z]+$/.test(id)) return image(`mods/mascot-party/faces/${id}.png`).w(size + 3).h(size + 3).flex_none();
+  if (typeof id === "string" && /^[a-z]+$/.test(id)) {
+    return div().size(size + 7).flex_none().rounded(4).bg(FACE_CHIP).flex().items_center().justify_center()
+      .child(image(`mods/mascot-party/faces/${id}.png`).w(size + 3).h(size + 3));
+  }
   return programIcon(p, size, color);
 }
 const PLACES = ["camp", "capital", "meadow", "moon", "ruins", "street", "tower", "tree"];

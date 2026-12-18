@@ -4,6 +4,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, readTextFile, appHome } from "herdr";
+const FACE_CHIP = "#7d72b8"; // a mid-tone behind the faces, so the white and the black mascot both stand out
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -136,7 +137,8 @@ export default class Tabs extends View {
           else run("tab.select", { id: c.id });
         })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
-        .when(Boolean(mascot), el => el.child(image(`mods/mascot-party/faces/${mascot}.png`).size(20).flex_none().when(!c.active, img => img.opacity(0.85))))
+        .when(Boolean(mascot), el => el.child(div().size(22).flex_none().rounded(4).bg(FACE_CHIP).flex().items_center().justify_center().when(!c.active, d => d.opacity(0.85))
+          .child(image(`mods/mascot-party/faces/${mascot}.png`).size(18))))
         .when(!mascot && Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
         .child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name))
         .when(c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))

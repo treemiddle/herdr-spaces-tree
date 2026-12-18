@@ -23,6 +23,7 @@ import { ROSTER, character, spritePath, facePath, motion, doing, assign, label, 
 import { plan, isNight, hash, STEP, SLOT_MS } from "./battle/plan.js";
 import { character as fighter, animFor } from "./battle/lib.js";
 import { GLYPHS } from "./glyphs/glyphs.js";
+const FACE_CHIP = "#7d72b8"; // a mid-tone behind the faces, so the white and the black mascot both stand out
 
 const READ_EVERY = 1500;
 const REPLAN_MS = 60 * 1000; // new kinds of work alone wait this long before the battle is planned again
@@ -169,7 +170,7 @@ export default class MascotParty extends View {
       .tooltip(`${ch.name} (${ch.ko}) · ${a.program?.name ?? a.app ?? "agent"}\n${a.space_name} / ${a.tab_name}\n${doing(a.status, act)}`)
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click(() => focus(a.address))
-      .child(image(facePath(ch)).flex_none().size(16))
+      .child(div().size(20).flex_none().rounded(4).bg(FACE_CHIP).flex().items_center().justify_center().child(image(facePath(ch)).size(16)))
       .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(a.focused ? t.foreground : t.muted).child(label(a, this.named.get(a.tab))))
       .child(div().flex_none().text_size(10).text_color(ch.color).child(ch.name))
       .child(div().flex_none().text_size(10).text_color(toneOf(t, a)).child(statusWord(a.status, act, anim)));
