@@ -16,7 +16,7 @@ work forked from origin's main branch, read ahead on hover, without committing.
 The layouts/main-tree.json layout is derived from Herdr's "main" layout.
 
 mods/mascot-spaces is a modified copy of mods/spaces-tree. Changes: mascot faces on agent rows,
-a place tile for each space, tree lines from a space to its sessions, a SPACES · DESTINATIONS
+a crowned leader mascot for each space, tree lines from a space to its sessions, a SPACES · DESTINATIONS
 header.
 
 mods/mascot-tabs is a modified copy of the "tabs" mod shipped with the Herdr app, under the

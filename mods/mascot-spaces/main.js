@@ -1,6 +1,6 @@
 // Mascot spaces: the spaces tree (mods/spaces-tree, cloned 2026-12-16) dressed as the frieren pixel layout's
-// destinations: each space wears a pixel place tile (art/, from the frieren layout; picked by the space's id, so spaces
-// with one name differ and reordering changes nothing), framed in the space's color; an agent's row shows its mascot's
+// destinations: each space is led by one of the mascots, crowned, a size up from its agents and framed in the mascot's
+// own color (picked by the space's id, so spaces with one name differ and reordering changes nothing); an agent's row shows its mascot's
 // face (shared "mascot.party", given by mods/mascot-party; faces in mods/mascot-party/faces/); the shown space has a
 // gold frame and the header reads SPACES · DESTINATIONS. A space's sessions hang from it on tree lines (├ └), and
 // what hangs under a session (sub-agents, worktrees) on its own. Everything else is the spaces tree as cloned, with its keys
@@ -103,9 +103,16 @@ function mascotIcon(terminal, p, size, color) {
   }
   return programIcon(p, size, color);
 }
-const PLACES = ["camp", "capital", "meadow", "moon", "ruins", "street", "tower", "tree"];
-// Each space keeps the place it was given (shared "mascot-spaces.places", as space.colors), a new one the least used.
-const placeOf = (id) => `mods/mascot-spaces/art/${(shared("mascot-spaces.places") ?? {})[id] ?? PLACES[0]}.png`;
+// The mascots and their colors (as mods/mascot-party/lib.js ROSTER).
+const LEADERS = { yellow: "#ffd36a", blue: "#a8dcff", white: "#f6efe0", pink: "#ffb0dc", black: "#8fe39b" };
+// Each space keeps the mascot that leads it (shared "mascot-spaces.leaders", as space.colors), a new one the least used.
+function leaderIcon(w) {
+  const id = (shared("mascot-spaces.leaders") ?? {})[w.id] ?? "yellow";
+  return div().relative().w(22).h(26).flex_none()
+    .child(div().absolute().left(0).bottom(0).size(22).rounded(5).border(2).border_color(LEADERS[id] ?? GOLD).bg(FACE_CHIP)
+      .flex().items_center().justify_center().child(image(`mods/mascot-party/faces/${id}.png`).size(16)))
+    .child(image("mods/mascot-spaces/crown.png").absolute().left(4).top(-1).w(14).h(6.5));
+}
 const GOLD = "#ffd36a"; // the tour map's gold
 // Tree lines (├ └ │) before a space's sessions and what hangs under them: an elbow box 10 wide, its line 4 in.
 const LINE = (t) => `${String(t.dim ?? "#9c90cf").slice(0, 7)}a0`;
@@ -1232,7 +1239,7 @@ export default class Spaces extends View {
           .items_center()
           .child(chevron)
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
-          .when(!tree, el => el.child(div().size(20).flex_none().border(2).border_color(fill).bg(fill).child(image(placeOf(w.id)).size(16))))
+          .when(!tree, el => el.child(leaderIcon(w)))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(tree && this.isMerged(place(w, panes())) ? t.dim : t.foreground).child(w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
           .when(Boolean(tree), (el) => el.children([...this.wtBadges(place(w, panes()), t, true), ...this.prBadge(place(w, panes()), t, `space-pr-${w.id}`)]))
@@ -1336,15 +1343,15 @@ export default class Spaces extends View {
       changed = true;
     }
     if (changed) setShared("space.colors", kept);
-    const places = Object.fromEntries(Object.entries(shared("mascot-spaces.places") ?? {}).filter(([id, v]) => ids.has(id) && PLACES.includes(v)));
-    let moved = Object.keys(places).length !== Object.keys(shared("mascot-spaces.places") ?? {}).length;
+    const leaders = Object.fromEntries(Object.entries(shared("mascot-spaces.leaders") ?? {}).filter(([id, v]) => ids.has(id) && v in LEADERS));
+    let moved = Object.keys(leaders).length !== Object.keys(shared("mascot-spaces.leaders") ?? {}).length;
     for (const p of sp) {
-      if (places[p.id]) continue;
-      const uses = (c) => Object.values(places).filter((v) => v === c).length;
-      places[p.id] = PLACES.reduce((best, c) => (uses(c) < uses(best) ? c : best));
+      if (leaders[p.id]) continue;
+      const uses = (c) => Object.values(leaders).filter((v) => v === c).length;
+      leaders[p.id] = Object.keys(LEADERS).reduce((best, c) => (uses(c) < uses(best) ? c : best));
       moved = true;
     }
-    if (moved) setShared("mascot-spaces.places", places);
+    if (moved) setShared("mascot-spaces.leaders", leaders);
     const list = this.grouped(t, collapsed);
     // Bring the active space into view when it, or its place in the list, changes; a row already in view stays put.
     const active = sp.find(p => p.active)?.id;
