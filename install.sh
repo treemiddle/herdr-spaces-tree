@@ -1,6 +1,6 @@
 #!/bin/sh
 # Install spaces-tree for the Herdr app.
-#   ./install.sh              mods + layout + agent hooks + Cmd+J, then switch to the layout
+#   ./install.sh              mods + layout + theme + agent hooks + Cmd+J, then switch to the layout
 #   ./install.sh --no-hooks   skip the Claude Code / Codex / Antigravity hooks
 #   ./install.sh --no-keys    don't bind Cmd+J
 set -eu
@@ -27,7 +27,7 @@ echo "Herdr app folder: $APP"
 echo "- mods"
 mkdir -p "$APP/mods" "$APP/layouts"
 BACKUP="$APP/backups/spaces-tree-$STAMP" # outside mods/, so Herdr doesn't load old copies
-for m in spaces-tree tree-jump tree-changes; do
+for m in spaces-tree tree-jump tree-changes mascot-party mascot-tabs mascot-spaces files-tree files-tree-menu jira; do
   if [ -d "$APP/mods/$m" ] && diff -rq "$HERE/mods/$m" "$APP/mods/$m" >/dev/null 2>&1; then
     echo "  $m unchanged"
   else
@@ -36,6 +36,11 @@ for m in spaces-tree tree-jump tree-changes; do
   fi
   herdr-app check "$APP/mods/$m" 2>/dev/null | grep -q "check passed" && echo "  $m ok" || echo "  $m: herdr-app check failed, see: herdr-app check $APP/mods/$m"
 done
+
+echo "- theme mascot-tour and its background"
+mkdir -p "$APP/themes" "$APP/backgrounds"
+cp "$HERE/themes/mascot-tour.json" "$APP/themes/mascot-tour.json"
+cp "$HERE/backgrounds/mascot-tour-wide.png" "$APP/backgrounds/mascot-tour-wide.png"
 
 echo "- layout main-tree"
 if ! cmp -s "$HERE/layouts/main-tree.json" "$APP/layouts/main-tree.json"; then
@@ -73,3 +78,8 @@ fi
 echo "- switching to the main-tree layout"
 herdr-app do layout.switch '{"name":"main-tree"}' >/dev/null 2>&1 || echo "  Herdr isn't running: pick 'main-tree' with Cmd+Shift+L next time."
 echo "Done. Agents started from now on report subagents and worktrees; restart running ones to pick up the hooks."
+if [ ! -f "$APP/jira.json" ]; then
+  echo "Jira (optional): write your site and project keys to $APP/jira.json,"
+  echo '  { "site": "https://your-team.atlassian.net", "keys": ["ABC"] }'
+  echo "  and the Jira panel shows how to put your API token in the Keychain."
+fi
