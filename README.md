@@ -37,6 +37,24 @@ To have one agent ask another by the name you gave its pane ("ask review1 to che
 
 Full-size recordings: [`docs/media/video`](docs/media/video).
 
+## The mascot party look
+
+`main-tree` dresses the sidebar and tabs in a pixel party of five mascots, MAY, MINAMI, LIV, ZENA and WONI, over a night-sky world tour map.
+
+- **Party** (`mascot-party`, top of the sidebar): the agents of the space you're in, each played by a mascot. The selected session is a card: its mascot acts out what the agent is doing (thinking, reading, writing, running a command…) on a scene backdrop, next to its name, status, program and current step. The others are one-line rows, working and blocked ones first; past five the list scrolls. A tab named after a mascot (`ZENA`, `제나`, or its color, `pink`) gets that mascot. Narrower than 160 px, it's a rail of faces.
+- **Tabs** (`mascot-tabs`): Herdr's tab strip, each agent tab showing its mascot's face.
+- **Spaces** (`mascot-spaces`): `spaces-tree` with a place tile for each space, mascot faces on agent rows, a SPACES · DESTINATIONS header, and tree lines (`├ └ │`) from each space to its sessions and from a session to its subagents and worktrees. It shares `spaces-tree`'s settings (folds, auto-unfold) and still opens `tree-changes`.
+- **Colors** (theme `mascot-tour`): navy, lavender, pink and gold from the map, which sits behind the window. Terminals are 58% opaque (`terminal_opacity`), so the map shows through.
+- **Battle stage** (not in the layout): a block `{ "mod": "mascot-party", "props": { "stage": true } }` shows the party fighting a monster while agents work, with a battle log; add `"bare": true, "width": 240` for the strip alone. The engine is Frieren Pixel's.
+- **Jira** (`jira` panel, and a ticket button in the spaces tree): reads `~/.config/herdr-app/jira.json`, which stays on your machine:
+
+  ```json
+  { "site": "https://your-team.atlassian.net", "keys": ["ABC"] }
+  ```
+
+  `keys` are project keys: a session named `ABC-123 …` gets a ticket button left of ✎. For another rule, give `"pattern"`, a regular expression whose first group is the key. The panel takes your email and API token from the Keychain item `herdr-jira` and shows how to add it. Without the file there's no button, and the panel says what to write.
+- **Files** (`files-tree`): Herdr's Files panel plus a right-click menu (copy a path, rename, new file or folder, move to Trash, show in Finder, open in an editor, hand the path to an agent), drag to move and a file filter.
+
 ## Install
 
 Requires Herdr App 0.1.18 or newer and `python3`. Tested on macOS. On Linux, clicking a pull request needs `xdg-open`. Windows isn't supported (the hook locks its files with `fcntl`).
@@ -45,7 +63,7 @@ Requires Herdr App 0.1.18 or newer and `python3`. Tested on macOS. On Linux, cli
 git clone --depth 1 https://github.com/treemiddle/herdr-spaces-tree && herdr-spaces-tree/install.sh
 ```
 
-It copies `mods/spaces-tree`, `mods/tree-jump`, `mods/tree-changes` and `layouts/main-tree.json` into `~/.config/herdr-app/` (or `$HERDR_APP_HOME`) and checks each mod with `herdr-app check`, adds the subagent/worktree hook to the agents you have, binds `cmd-j` unless you already use it, and switches to the layout. Every config file it changes is backed up next to itself first (`*.bak-spaces-tree-<time>`), and mods already there are moved to `~/.config/herdr-app/backups/spaces-tree-<time>/`. `--no-hooks` and `--no-keys` skip those parts.
+It copies the mods (`spaces-tree`, `tree-jump`, `tree-changes`, `mascot-party`, `mascot-tabs`, `mascot-spaces`, `files-tree`, `files-tree-menu`, `jira`), the `mascot-tour` theme and its background, and `layouts/main-tree.json` into `~/.config/herdr-app/` (or `$HERDR_APP_HOME`) and checks each mod with `herdr-app check`, adds the subagent/worktree hook to the agents you have, binds `cmd-j` unless you already use it, and switches to the layout. Every config file it changes is backed up next to itself first (`*.bak-spaces-tree-<time>`), and mods already there are moved to `~/.config/herdr-app/backups/spaces-tree-<time>/`. `--no-hooks` and `--no-keys` skip those parts.
 
 Or ask your Herdr agent to add `herdr.dev/layouts/treemiddle/herdr-spaces-tree`. That gives you the tree, Needs you and Jump; subagents and worktrees need the hooks, so run `install.sh` for those.
 
@@ -103,13 +121,18 @@ The hook takes about 0.1 s, never blocks the agent, and exits 0 on any error.
 
 ## What it runs
 
-- `spaces-tree`: everything the shipped `spaces` mod runs (read-only `git rev-parse`, `git symbolic-ref`, `git rev-list` in your spaces' folders, `watchFolder` on those repos, `hc machine ls --json`; Connect on a rebuilt machine runs `hc machine rm` and `hc machine add`). It adds read-only `git status --porcelain=2 --branch` in the worktrees it shows, at most every 20 s each, `gh pr view --json number,url,state,title` there at most every 3 minutes each (when `gh` is installed; for a worktree with no branch, `git rev-parse HEAD` and `gh pr list --search <its commit>` instead when `gh pr view` finds none), `uname` once and then `open <url>` (`xdg-open <url>` off macOS) when you click a pull request, `mkdir -p ~/.local/state/spaces-tree`, and reads the files there; for terminals on another machine, one `sh` there at most every 5 s prints the same folder's files for those terminals. Every minute it reads your agents' hook settings (the files `install.sh` edits, and `~/.codex/config.toml`) to see whether the hook is in them.
+- `spaces-tree`: everything the shipped `spaces` mod runs (read-only `git rev-parse`, `git symbolic-ref`, `git rev-list` in your spaces' folders, `watchFolder` on those repos, `hc machine ls --json`; Connect on a rebuilt machine runs `hc machine rm` and `hc machine add`). It adds read-only `git status --porcelain=2 --branch` in the worktrees it shows, at most every 20 s each, `gh pr view --json number,url,state,title` there at most every 3 minutes each (when `gh` is installed; for a worktree with no branch, `git rev-parse HEAD` and `gh pr list --search <its commit>` instead when `gh pr view` finds none), `uname` once and then `open <url>` (`xdg-open <url>` off macOS) when you click a pull request, `mkdir -p ~/.local/state/spaces-tree`, and reads the files there; for terminals on another machine, one `sh` there at most every 5 s prints the same folder's files for those terminals. Every minute it reads your agents' hook settings (the files `install.sh` edits, and `~/.codex/config.toml`) to see whether the hook is in them. It reads `~/.config/herdr-app/jira.json` every 10 s, and runs `open <site>/browse/<key>` when you click a ticket button.
+- `mascot-spaces`: everything `spaces-tree` runs, and it reads `spaces-tree`'s saved state once.
+- `mascot-party`: `hc read` on each working agent of the shown space, every 1.5 s, to tell what it is doing.
+- `mascot-tabs`: nothing; it only reads Herdr's live data, and the tab strip's saved panels once.
+- `jira`: `security find-generic-password -s herdr-jira` for your email and token, then HTTPS requests to your Jira site (`/rest/api/3/myself`, `/rest/api/3/search/jql`) when it starts and every 5 minutes while the window is shown; `open <url>` when you click an issue.
+- `files-tree`: one `sh` per folder it lists (on that folder's machine), read-only `git status` in the repo, `uname` once. The menu's actions run what they say (`mv`, `mkdir`, `cp -R`, moving to the Trash, `open`), and saving an open file writes it.
 - `tree-hook.py` (run by your agents' hooks): reads the hook's input, runs read-only `git rev-parse`, `git worktree list`, `git branch --show-current` in folders the agent used, and writes `~/.local/state/spaces-tree/<terminal>.json`. When a Codex session starts it also runs `hc ls`, `hc get` and `ps`.
 - `tree-changes`: for the row you click or hover, read-only `git rev-parse`, `git symbolic-ref`, `git merge-base`, `git rev-list --count`, `git diff --name-status`/`--numstat`, `git ls-files --others` and `git diff -- <file>` in that folder (on the machine whose agent the row belongs to), and every 4 s while it's shown and the window is in use.
 - `tree-jump`: nothing; it only reads Herdr's live data.
 - `install.sh` / `uninstall.sh`: edit `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.gemini/config/hooks.json` and Herdr's `keys.json`, touching only their own entries, after a backup.
 
-Only `gh pr view` and, for a worktree with no branch, `gh pr list --search <its commit>` reach the network (GitHub, as your `gh` login); nothing else is sent anywhere.
+Only `gh pr view` and, for a worktree with no branch, `gh pr list --search <its commit>` reach the network (GitHub, as your `gh` login), and the Jira panel (your Jira site, with your Keychain token); nothing else is sent anywhere.
 
 ## Limits
 
@@ -121,3 +144,13 @@ Only `gh pr view` and, for a worktree with no branch, `gh pr list --search <its 
 ## Credits and license
 
 `spaces-tree` and the layout start from Herdr App's shipped `spaces` mod and `main` layout. Apache-2.0, as Herdr App. See [NOTICE](NOTICE).
+
+`mascot-tabs` and `files-tree` start from Herdr App's shipped `tabs` and `files` mods (Apache-2.0). The battle engine in `mods/mascot-party/battle` is from [Frieren Pixel](https://github.com/CHO-kr/frieren) (Apache-2.0). Galmuri9 (`mods/mascot-party/fonts`) is under the SIL Open Font License 1.1. The ticket and refresh icons are [Lucide](https://lucide.dev) icons (ISC).
+
+Images are not covered by the Apache License:
+
+- The five mascots (`mods/mascot-party/sprites`, `faces`, and their sheets in `glyphs`) are pixel sprites drawn from a mascot illustration found online. The mascots and their names belong to their respective owners; they aren't the contributor's own characters.
+- `backgrounds/mascot-tour-wide.png` is the mascots' world tour map that treemiddle made with AI image generation, widened with its own night sky.
+- `mods/mascot-party/scenes`, `backdrops`, the monster and effect sheets in `glyphs`, and the place tiles in `mods/mascot-spaces/art` come from Frieren Pixel, whose README says they aren't covered by a license there and are meant for personal desktop use.
+
+If you hold the rights to one of these pictures and want it removed, please open an issue.
