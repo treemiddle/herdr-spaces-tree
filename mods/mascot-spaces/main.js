@@ -114,13 +114,13 @@ function leaderIcon(w) {
     .child(image("mods/mascot-spaces/crown.png").absolute().left(4).top(-1).w(14).h(6.5));
 }
 const GOLD = "#ffd36a"; // the tour map's gold
-// Tree lines (├ └ │) before a space's sessions and what hangs under them: an elbow box 10 wide, its line 4 in.
+// Tree lines (├ └ │) before a space's sessions and what hangs under them: an elbow box 16 wide, its line 4 in.
 const LINE = (t) => `${String(t.dim ?? "#9c90cf").slice(0, 7)}a0`;
 function elbow(t, last, h) {
   const c = LINE(t);
-  return div().relative().flex_none().w(10).h(h).mr(-3)
+  return div().relative().flex_none().w(16).h(h).mr(-3)
     .child(div().absolute().left(4).top(0).w(1).h(last ? Math.ceil(h / 2) : h).bg(c))
-    .child(div().absolute().left(4).top(Math.floor(h / 2)).w(6).h(1).bg(c));
+    .child(div().absolute().left(4).top(Math.floor(h / 2)).w(12).h(1).bg(c));
 }
 // a parent's line passing by a row (at x from the row's left)
 const rail = (t, x, h) => div().absolute().left(x).top(0).w(1).h(h).bg(LINE(t));
@@ -1145,7 +1145,7 @@ export default class Spaces extends View {
         // the space's line runs down its sessions; what hangs under a session branches from under its face
         .children(kids.flatMap((k, i) => {
           const last = i === kids.length - 1;
-          return [kidRow(k, last), ...this.subsOf(k.p, t, indent + 8, paneTerms, last ? [] : [indent - 6])];
+          return [kidRow(k, last), ...this.subsOf(k.p, t, indent + 14, paneTerms, last ? [] : [indent - 6])];
         }))
         .children(wts.map((k) => this.withKids({ ...k, wts: [] }, t, ps, ag, foc))));
   }
