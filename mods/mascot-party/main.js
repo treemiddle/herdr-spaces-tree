@@ -301,7 +301,7 @@ export default class MascotParty extends View {
     this.named = new Map(sp.flatMap((s) => s.tabs ?? []).map((tb) => [tb.id, tb.named]));
     // mascots for every space (the tab strip shows them too); the views show the shown space
     const prev = shared("mascot.party") ?? {};
-    const picks = assign(prev, all);
+    const picks = assign(prev, all, shared("mascot-spaces.leaders") ?? {});
     const here = sp.find((s) => s.active)?.id;
     const list = all.filter((a) => a.space === here);
     if (!checking() && JSON.stringify(picks) !== JSON.stringify(prev)) setShared("mascot.party", picks);

@@ -51,31 +51,34 @@ export function namedMascot(name) {
 
 // Agent address -> mascot id, space by space: within a space the five are told apart first. Tab names win, mascots
 // already given stay, new agents take the free one first in roster order; with every mascot taken in that space, the
-// least used there (then roster order) repeats. Gone agents drop out.
-// agents: [{ address, space, tab_name }] in screen order; prev: the last result (shared "mascot.party").
-export function assign(prev, agents) {
+// least used there (then roster order) repeats. Gone agents drop out. A space's leader (mods/mascot-spaces, crowned on
+// its row) never shows among its agents: they take the other four, a tab named after the leader included.
+// agents: [{ address, space, tab_name }] in screen order; prev: the last result (shared "mascot.party");
+// leaders: space id -> its leader's mascot id (shared "mascot-spaces.leaders").
+export function assign(prev, agents, leaders = {}) {
   const next = {};
   const bySpace = new Map();
   for (const a of agents) {
     if (!bySpace.has(a.space)) bySpace.set(a.space, []);
     bySpace.get(a.space).push(a);
   }
-  for (const group of bySpace.values()) {
-    const uses = new Map(ROSTER.map((c) => [c.id, 0]));
+  for (const [space, group] of bySpace) {
+    const crew = ROSTER.filter((c) => c.id !== leaders?.[space]);
+    const uses = new Map(crew.map((c) => [c.id, 0]));
     const give = (a, id) => { next[a.address] = id; uses.set(id, uses.get(id) + 1); };
     for (const a of group) {
       const id = namedMascot(a.tab_name);
-      if (id && !uses.get(id)) give(a, id);
+      if (id && uses.get(id) === 0) give(a, id);
     }
     for (const a of group) {
       if (next[a.address]) continue;
       const id = prev?.[a.address];
-      if (BY_ID.has(id) && !uses.get(id)) give(a, id);
+      if (uses.get(id) === 0) give(a, id);
     }
     for (const a of group) {
       if (next[a.address]) continue;
       const least = Math.min(...uses.values());
-      give(a, ROSTER.find((c) => uses.get(c.id) === least).id);
+      give(a, crew.find((c) => uses.get(c.id) === least).id);
     }
   }
   return next;

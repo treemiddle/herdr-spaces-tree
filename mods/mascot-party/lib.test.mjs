@@ -166,3 +166,20 @@ test("each space tells its own agents apart", () => {
   assert.equal(assign({ b: "pink" }, [ag("a", "x", "s1"), ag("b", "x", "s2"), ag("c", "x", "s2")]).b, "pink");
   assert.ok(existsSync(new URL(`./${facePath(character("pink")).replace("mods/mascot-party/", "")}`, import.meta.url)));
 });
+
+test("a space's leader never shows among its agents; the other four go round first", () => {
+  const r = assign({}, ["a", "b", "c", "d", "e", "f"].map((x) => ag(x)), { s1: "black" });
+  assert.deepEqual(Object.values(r), ["yellow", "blue", "white", "pink", "yellow", "blue"]);
+  const lead = assign({}, ["a", "b", "c", "d"].map((x) => ag(x)), { s1: "yellow" });
+  assert.deepEqual(Object.values(lead), ["blue", "white", "pink", "black"]);
+});
+
+test("an agent wearing its space's leader is given another; a tab named after the leader too", () => {
+  assert.deepEqual(assign({ a: "pink", b: "blue" }, [ag("a"), ag("b")], { s1: "pink" }), { b: "blue", a: "yellow" });
+  assert.deepEqual(assign({}, [ag("a", "WONI")], { s1: "black" }), { a: "yellow" });
+});
+
+test("leaders count space by space", () => {
+  const r = assign({}, [ag("a", "work", "s1"), ag("b", "work", "s2")], { s1: "yellow", s2: "blue" });
+  assert.deepEqual(r, { a: "blue", b: "yellow" });
+});
