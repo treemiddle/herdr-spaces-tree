@@ -40,7 +40,8 @@ done
 echo "- theme mascot-tour and its background"
 mkdir -p "$APP/themes" "$APP/backgrounds"
 cp "$HERE/themes/mascot-tour.json" "$APP/themes/mascot-tour.json"
-cp "$HERE/backgrounds/mascot-tour-wide.png" "$APP/backgrounds/mascot-tour-wide.png"
+cp "$HERE/backgrounds/mascot-tour-sky.png" "$APP/backgrounds/mascot-tour-sky.png"
+cp "$HERE/backgrounds/mascot-tour-map.png" "$APP/backgrounds/mascot-tour-map.png"
 
 echo "- layout main-tree"
 if ! cmp -s "$HERE/layouts/main-tree.json" "$APP/layouts/main-tree.json"; then

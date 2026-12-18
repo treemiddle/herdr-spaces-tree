@@ -28,10 +28,11 @@
     "ring": "#ffd36a"
   },
   "background": {
-    "image": "backgrounds/mascot-tour-wide.png",
+    "image": "backgrounds/mascot-tour-sky.png",
     "fit": "cover"
   },
   "terminal_opacity": 0.45,
+  "font_weight": 600,
   "terminal_padding": [
     14,
     12
@@ -179,7 +180,11 @@
                   "lone": true
                 }
               },
-              "children": []
+              "children": [],
+              "background": {
+                "image": "backgrounds/mascot-tour-map.png",
+                "fit": "contain"
+              }
             },
             {
               "id": "panel",

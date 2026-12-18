@@ -23,5 +23,6 @@ rm -rf "$APP/mods/spaces-tree" "$APP/mods/tree-jump" "$APP/mods/tree-changes" \
   "$APP/mods/mascot-party" "$APP/mods/mascot-tabs" "$APP/mods/mascot-spaces" \
   "$APP/mods/files-tree" "$APP/mods/files-tree-menu" "$APP/mods/jira" \
   "$APP/themes/mascot-tour.json" "$APP/backgrounds/mascot-tour-wide.png" \
+  "$APP/backgrounds/mascot-tour-sky.png" "$APP/backgrounds/mascot-tour-map.png" \
   "$APP/layouts/main-tree.json" "$HOME/.local/state/spaces-tree"
 echo "Removed. Backups were kept: *.bak-spaces-tree-<time> next to each config file, and old mods in $APP/backups/."

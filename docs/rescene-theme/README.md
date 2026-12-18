@@ -49,4 +49,5 @@ Herdr는 개발자가 여러 프로젝트와 AI 작업(에이전트)을 한 화�
 | 멤버 도트 5종 | `mods/mascot-party/poses`, `faces` | 리센느 공식 캐릭터를 참고해 그린 도트 이미지 |
 | 멤버 동작 | `mods/mascot-party/sprites` | 위 도트에 책·연필·터미널 같은 작은 소품을 더해 만든 움직임 |
 | 월드 투어 지도 | `backgrounds/mascot-tour-wide.png` | 생성형 AI로 만든 배경 |
+| 터미널 뒤 지도 · 밤하늘 | `backgrounds/mascot-tour-map.png`, `mascot-tour-sky.png` | 위 지도에서 만든 것: 지도는 터미널 영역에 통째로 맞추고(가장자리 페이드), 나머지는 흐린 밤하늘 |
 | 카드 배경 · 밤하늘 띠 | `mods/mascot-party/backdrops`, `tour` | 위 지도에서 잘라 낸 부분 |
