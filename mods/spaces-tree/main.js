@@ -8,7 +8,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, agents, focused, terminals, readTextFile, home, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout } from "herdr";
+import { spaces, machines, panes, agents, focused, terminals, readTextFile, home, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, appHome } from "herdr";
 
 const OPEN_KEY = "spaces-tree.open";
 const AUTO_KEY = "spaces-tree.auto"; // "1": the shown space unfolds by itself, the one left folds
@@ -18,6 +18,29 @@ const HIDDEN_KEY = "spaces-tree.hidden"; // rows put away by hand: "<terminal>:<
 const HINT_KEY = "spaces-tree.hooks-hint-off"; // "1": the missing-hooks line was dismissed
 const PR_STALE_MS = 3 * 60 * 1000; // how old a worktree's pull request may get before it's asked again
 const GH_PATHS = ["gh", "/opt/homebrew/bin/gh", "/usr/local/bin/gh"]; // the Dock's PATH often lacks Homebrew
+// The Jira button: a session whose name holds one of your Jira keys ("ABC-123") gets a button, left of Rename, that
+// opens the ticket. Your site and the rule for the name live in your own file, never in this code:
+//   ~/.config/herdr-app/jira.json   { "site": "https://your-team.atlassian.net", "keys": ["ABC", "XYZ"] }
+// "keys" are project keys (ABC matches ABC-123, any case). For any other rule, give "pattern" instead: a regular
+// expression (case-insensitive) whose first group is the key. No file, no site, or neither keys nor pattern: no button.
+// The file is read again every few seconds, so an edit shows without a restart.
+const JIRA_FILE = "jira.json";
+const JIRA_EVERY = 10_000;
+function parseJira(text) {
+  let c;
+  try { c = JSON.parse(text ?? ""); } catch { return null; }
+  const site = typeof c?.site === "string" ? c.site.trim().replace(/\/+$/, "") : "";
+  if (!/^https?:\/\/[^\s/]+/.test(site)) return null;
+  let re = null;
+  if (typeof c.pattern === "string" && c.pattern) { try { re = new RegExp(c.pattern, "i"); } catch {} }
+  const keys = Array.isArray(c.keys) ? c.keys.filter((k) => typeof k === "string" && /^[A-Za-z][A-Za-z0-9_]*$/.test(k)) : [];
+  if (!re && keys.length) re = new RegExp(`(?:^|[^A-Za-z0-9])((?:${keys.join("|")})-\\d+)`, "i");
+  return re ? { site, re } : null;
+}
+const jiraKey = (jira, text) => {
+  const m = jira?.re.exec(String(text ?? ""));
+  return m ? (m[1] ?? m[0]).toUpperCase() : null;
+};
 // Where each agent's hooks live, relative to home, and how a live agent's program names it.
 const HOOK_FILES = { claude: ".claude/settings.json", codex: ".codex/hooks.json", agy: ".gemini/config/hooks.json" };
 const AGENT_NAMES = { claude: "Claude Code", codex: "Codex", agy: "Antigravity" };
@@ -141,6 +164,18 @@ export function tone(t, status) {
 
 export default class Spaces extends View {
   init(_props, cx) {
+    // your Jira site and keys (see JIRA_FILE), read now and again every few seconds
+    this.jira = null;
+    this.jiraText = undefined;
+    const loadJira = (cx) => cx.spawn(async (cx) => {
+      const text = await readTextFile(`${appHome()}/${JIRA_FILE}`).catch(() => null);
+      if (text === this.jiraText) return;
+      this.jiraText = text;
+      this.jira = parseJira(text);
+      cx.notify();
+    });
+    loadJira(cx);
+    cx.timer.every(JIRA_EVERY, loadJira);
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
     this.checked = {}; // where() -> when it was last looked at
     this.unsure = new Set(); // where()s git couldn't answer for (a machine away)
@@ -874,7 +909,8 @@ export default class Spaces extends View {
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .tooltip(tip)
       .on_click((_e, cx) => { cx.stop_propagation(); action(cx); })
-      .child(svg(`mods/workspace-chrome/${icon}.svg`).size(12));
+      // A bare name is one of workspace-chrome's icons; a path is used as given.
+      .child(svg(icon.includes("/") ? icon : `mods/workspace-chrome/${icon}.svg`).size(12));
   }
 
   toggle(id, cx) {
@@ -1004,6 +1040,7 @@ export default class Spaces extends View {
       const on = foc?.pane === p.pane;
       const status = a?.status ?? p.status;
       const label = p.name || a?.title || p.title || p.program?.name || p.pane;
+      const ticket = jiraKey(this.jira, label);
       return h_flex()
         .id(`space-kid-${p.pane}`)
         .h(26)
@@ -1031,6 +1068,7 @@ export default class Spaces extends View {
         .child(div().flex_1().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(label))
         .when(manyTabs && Boolean(tab?.named) && Boolean(tab?.name), (el) => el.child(div().flex_none().max_w(70).truncate().text_size(11).text_color(t.dim).child(tab.name)))
         .when(this.hoverKid === p.pane, (el) => el
+          .when(Boolean(ticket), (e) => e.child(this.kidButton(t, `space-kid-jira-${p.pane}`, "mods/spaces-tree/ticket.svg", `Open ${ticket} in Jira`, () => openUrl(`${this.jira.site}/browse/${ticket}`))))
           .child(this.kidButton(t, `space-kid-rn-${p.pane}`, "square-pen", "Rename", () => run("pane.rename", { pane: p.pane })))
           .child(this.kidButton(t, `space-kid-x-${p.pane}`, "x", "Close", () => run("pane.close", { pane: p.pane }))))
         .when(this.hoverKid !== p.pane && Boolean(status), (el) => el.child(this.statusTail(t, status, p.terminal)));
