@@ -1,5 +1,5 @@
-// Mascot spaces: the spaces tree (mods/spaces-tree, cloned 2026-12-16) dressed as the frieren pixel layout's
-// destinations: each space is led by one of the mascots, crowned, a size up from its agents and framed in the mascot's
+// Mascot spaces: the spaces tree (mods/spaces-tree, cloned 2026-12-16) dressed as the stops of the mascots' world tour,
+// SPACES · DESTINATIONS: each space is led by one of the mascots, crowned, a size up from its agents and framed in the mascot's
 // own color (picked by the space's id, so spaces with one name differ and reordering changes nothing); an agent's row shows its mascot's
 // face (shared "mascot.party", given by mods/mascot-party; faces in mods/mascot-party/faces/); the shown space has a
 // gold frame and the header reads SPACES · DESTINATIONS. A space's sessions hang from it on tree lines (├ └), and

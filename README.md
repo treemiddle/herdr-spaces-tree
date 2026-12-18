@@ -41,11 +41,10 @@ Full-size recordings: [`docs/media/video`](docs/media/video).
 
 `main-tree` dresses the sidebar and tabs in a pixel party of five mascots, MAY, MINAMI, LIV, ZENA and WONI, over a night-sky world tour map.
 
-- **Party** (`mascot-party`, top of the sidebar): the agents of the space you're in, each played by a mascot. The selected session is a card: its mascot acts out what the agent is doing (thinking, reading, writing, running a command…) on a scene backdrop, next to its name, status, program and current step. The others are one-line rows, working and blocked ones first; past five the list scrolls. A tab named after a mascot (`ZENA`, `제나`, or its color, `pink`) gets that mascot. Narrower than 160 px, it's a rail of faces.
+- **Party** (`mascot-party`, top of the sidebar): the agents of the space you're in, each played by a mascot. The selected session is a card: its mascot acts out what the agent is doing (thinking, reading, writing, running a command…) on a stop of the tour map (a new one every hour), next to its name, status, program and current step. The others are one-line rows, working and blocked ones first; past five the list scrolls. A tab named after a mascot (`ZENA`, `제나`, or its color, `pink`) gets that mascot. Narrower than 160 px, it's a rail of faces.
 - **Tabs** (`mascot-tabs`): Herdr's tab strip, each agent tab showing its mascot's face.
 - **Spaces** (`mascot-spaces`): `spaces-tree` with a leader mascot for each space (crowned, framed in its color; its agents take the other four, each once before any repeats), mascot faces on agent rows, a SPACES · DESTINATIONS header, and tree lines (`├ └ │`) from each space to its sessions and from a session to its subagents and worktrees. It shares `spaces-tree`'s settings (folds, auto-unfold) and still opens `tree-changes`.
 - **Colors** (theme `mascot-tour`): navy, lavender, pink and gold from the map, which sits behind the window. Terminals are 45% opaque (`terminal_opacity`), so the map shows through while text stays readable.
-- **Battle stage** (not in the layout): a block `{ "mod": "mascot-party", "props": { "stage": true } }` shows the party fighting a monster while agents work, with a battle log; add `"bare": true, "width": 240` for the strip alone. The engine is Frieren Pixel's.
 - **Jira** (`jira` panel, and a ticket button in the spaces tree): reads `~/.config/herdr-app/jira.json`, which stays on your machine:
 
   ```json
@@ -157,12 +156,12 @@ Only `gh pr view` and, for a worktree with no branch, `gh pr list --search <its 
 
 `spaces-tree` and the layout start from Herdr App's shipped `spaces` mod and `main` layout. Apache-2.0, as Herdr App. See [NOTICE](NOTICE).
 
-`mascot-tabs` and `files-tree` start from Herdr App's shipped `tabs` and `files` mods (Apache-2.0). The battle engine in `mods/mascot-party/battle` is from [Frieren Pixel](https://github.com/CHO-kr/frieren) (Apache-2.0). Galmuri9 (`mods/mascot-party/fonts`) is under the SIL Open Font License 1.1. The ticket and refresh icons are [Lucide](https://lucide.dev) icons (ISC).
+`mascot-tabs` and `files-tree` start from Herdr App's shipped `tabs` and `files` mods (Apache-2.0). The ticket and refresh icons are [Lucide](https://lucide.dev) icons (ISC).
 
 Images are not covered by the Apache License:
 
-- The five mascots (`mods/mascot-party/sprites`, `faces`, and their sheets in `glyphs`) are pixel sprites drawn from a mascot illustration found online. The mascots and their names belong to their respective owners; they aren't the contributor's own characters.
+- The five mascots (`mods/mascot-party/poses` and `faces`) are pixel sprites drawn from a mascot illustration found online. Their motions (`sprites`) are made from those poses by `build/build_sprites.py`, with props (a book, a pencil, a terminal, a globe, sparkles, Zzz, "!", confetti) drawn there. The mascots and their names belong to their respective owners; they aren't the contributor's own characters.
 - `backgrounds/mascot-tour-wide.png` is the mascots' world tour map that treemiddle made with AI image generation, widened with its own night sky.
-- `mods/mascot-party/scenes`, `backdrops`, and the monster and effect sheets in `glyphs` come from Frieren Pixel, whose README says they aren't covered by a license there and are meant for personal desktop use.
+- The card backdrops (`mods/mascot-party/backdrops`) and the strip behind an empty party (`mods/mascot-party/tour`) are cut from that map.
 
 If you hold the rights to one of these pictures and want it removed, please open an issue.

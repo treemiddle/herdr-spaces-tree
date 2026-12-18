@@ -25,14 +25,6 @@ same license. Changes: each agent tab shows its mascot's face.
 mods/files-tree is derived from the "files" mod shipped with the Herdr app, under the same
 license. Changes: a right-click menu (mods/files-tree-menu), drag to move, a file filter.
 
-mods/mascot-party/battle (plan.js, stage.js, lib.js) is copied from the pixel-pane mod of
-Frieren Pixel (https://github.com/CHO-kr/frieren), Apache License 2.0; mods/mascot-party/glyphs
-are drawn from that layout's sprite fonts.
-
-mods/mascot-party/fonts/Galmuri9.ttf is Galmuri by Lee Minseo (quiple), under the SIL Open Font
-License 1.1 (mods/mascot-party/fonts/LICENSE-Galmuri.txt). It is not covered by the Apache
-License.
-
 mods/spaces-tree/ticket.svg, mods/mascot-spaces/ticket.svg and mods/jira/refresh.svg are Lucide
 icons (https://lucide.dev), ISC License.
 
