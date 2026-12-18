@@ -41,6 +41,8 @@ Full-size recordings: [`docs/media/video`](docs/media/video).
 
 `main-tree` dresses the sidebar and tabs in a pixel party of five mascots, MAY, MINAMI, LIV, ZENA and WONI, over a night-sky world tour map.
 
+A fan-made, non-commercial theme of RESCENE's characters, kept on `develop` for review; an overview in Korean is in [docs/rescene-theme](docs/rescene-theme/README.md).
+
 - **Party** (`mascot-party`, top of the sidebar): the agents of the space you're in, each played by a mascot. The selected session is a card: its mascot acts out what the agent is doing (thinking, reading, writing, running a command…) on a stop of the tour map (a new one every hour), next to its name, status, program and current step. The others are one-line rows, working and blocked ones first; past five the list scrolls. A tab named after a mascot (`ZENA`, `제나`, or its color, `pink`) gets that mascot. Narrower than 160 px, it's a rail of faces.
 - **Tabs** (`mascot-tabs`): Herdr's tab strip, each agent tab showing its mascot's face.
 - **Spaces** (`mascot-spaces`): `spaces-tree` with a leader mascot for each space (crowned, framed in its color; its agents take the other four, each once before any repeats), mascot faces on agent rows, a SPACES · DESTINATIONS header, and tree lines (`├ └ │`) from each space to its sessions and from a session to its subagents and worktrees. It shares `spaces-tree`'s settings (folds, auto-unfold) and still opens `tree-changes`.
