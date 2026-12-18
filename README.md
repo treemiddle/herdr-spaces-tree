@@ -149,6 +149,8 @@ Only `gh pr view` and, for a worktree with no branch, `gh pr list --search <its 
 
 Images are not covered by the Apache License:
 
-- The five mascots (`mods/mascot-party/sprites`, `faces`, and their sheets in `glyphs`) are pixel sprites drawn from a mascot illustration.
+- The five mascots (`mods/mascot-party/sprites`, `faces`, and their sheets in `glyphs`) are pixel sprites drawn from a mascot illustration found online. The mascots and their names belong to their respective owners; they aren't the contributor's own characters.
 - `backgrounds/mascot-tour-wide.png` is a picture of the mascots' world tour map, widened with its own night sky.
 - `mods/mascot-party/scenes`, `backdrops`, the monster and effect sheets in `glyphs`, and the place tiles in `mods/mascot-spaces/art` come from Frieren Pixel, whose README says they aren't covered by a license there and are meant for personal desktop use.
+
+If you hold the rights to one of these pictures and want it removed, please open an issue.
